@@ -1,0 +1,51 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generar carpeta android si no existe
+        run: |
+          if [ ! -d android ]; then
+            cp lib/main.dart /tmp/main.dart.bak
+            cp pubspec.yaml /tmp/pubspec.yaml.bak
+            flutter create --platforms=android --project-name mise_en_place .
+            cp /tmp/main.dart.bak lib/main.dart
+            cp /tmp/pubspec.yaml.bak pubspec.yaml
+          fi
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Generar icono Android desde assets/icon.png
+        run: dart run flutter_launcher_icons
+
+      - name: Compilar APK release
+        run: flutter build apk --release
+
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiseEnPlace-APK
+          path: build/app/outputs/flutter-apk/app-release.apk

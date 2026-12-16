@@ -1,53 +1,85 @@
-# Mise en Place — APK Flutter
+# Mise en Place — APK Flutter (paridad completa)
 
-App Android en español, igual al primer Mise en Place Dashboard de Cristhian.
-Datos reales exportados del espacio el **2026-12-16**, cargados desde
-`assets/data.json` con `rootBundle`. Sin valores inventados: lo que viene
-en $0 se muestra como **$0 pendiente**.
+App Android en español, rehecha para **paridad con el primer Mise en
+Place Dashboard** de Cristhian en Muse (no la versión reducida de
+7 módulos). Versión **1.1.0+2**, 2026-12-16.
 
 ## Entrada
 
-Login solo con contraseña, sin correo: **1991**
-(visible y tocable en la primera pantalla).
+Pantalla “¡Hola, bienvenido de nuevo!”, campo **Contraseña**, botón
+negro **Entrar**, pie “Mise en Place · Culinary ERP”. Solo contraseña,
+sin correo: **1991** (visible y tocable). Logo rojo de Cristhian
+(`assets/icon.png`) en login e icono Android vía `flutter_launcher_icons`.
 
-## Datos incluidos
+Diseño: fondo `#f5f5f2`, tarjetas blancas bordes `#e4e4e0` radio
+amplio, botones pill/segmentados, badges pill, barras de progreso,
+selecciones negras con check blanco, menús de estado negros.
 
-- Recetas Maestras: **98**
-- Subrecetas: **187**
-- Insumos Grupo Paola: **1,278** (744 en $0 pendiente)
-- Eventos & Banquetes: **3**
-- Órdenes de Compra: **3**
-- Renglones P&L: **5**
+## Las 13 vistas
+
+1. **Dashboard Ejecutivo** — KPIs editables, curva food cost semanal
+   editable, matriz P&L, alertas (agregar/descartar), estaciones KDS,
+   acceso a fichas GO DELI.
+2. **Nova · Dashboard** — KPIs calculados, gráficas insumos por
+   proveedor / recetas más caras / insumos más usados, alertas,
+   favoritas ★, pedido automático.
+3. **Nova · Insumos** — importar Excel/CSV (pegar renglones, aditivo
+   sin duplicar), buscador, **Modificar** por renglón, selección
+   múltiple con barra negra inferior.
+4. **Recetas Maestras** — buscador, favoritas, CRUD, ficha con
+   escandallo editable y recálculo de costo, “Usar receta · a compras”,
+   galería de fotos (subir desde galería / tomar foto), pendientes
+   mano de obra / overhead / costos fijos / vida útil / PVP en
+   **$0 pendiente** sin inventar. Cantidades para **1 persona**.
+5. **Subrecetas** — buscador y CRUD completo.
+6. **Catálogo de Insumos** — filtros Todos / $0 / Con precio /
+   Stock bajo, buscador y CRUD.
+7. **Inventarios & Almacén** — valorización, stock bajo, almacenes,
+   ajuste de stock +/−.
+8. **Compras & Proveedores** — órdenes de compra CRUD con estado en
+   menú negro, precios críticos, proveedores del catálogo.
+9. **Planificador Producción** — estaciones KDS con avance,
+   planificador semanal, producción GO DELI, eventos.
+10. **Eventos & Banquetes** — CRUD, estado en menú negro, pax,
+    monto, % cobrado con barra.
+11. **Herramientas** — lista de compras automática/manual/exportable,
+    calculadora de costos por receta y personas, planificador
+    semanal, respaldo JSON exportar/importar, importar insumos CSV.
+12. **Reportes & Métricas** — reporte exportable en texto, recetas
+    más caras, matriz P&L.
+13. **Configuración** — sede/chef editables, importaciones, datos
+    locales y restablecer originales.
+
+Las **20 fichas técnicas GO DELI** tienen lista y detalle con
+componentes e ingredientes, costos Light/Balanceado/Alto, galería de
+fotos y captura de pendientes.
+
+## Datos incluidos (`assets/data.json`)
+
+- Recetas Maestras: **98** · Subrecetas: **187**
+- Insumos Grupo Paola: **1,278**
+- Fichas GO DELI: **20** · Componentes: **71** · Ingredientes: **574**
+- Escandallo de recetas: **1,398 renglones** incluidos en el asset
+  (la app en Muse reporta 1,440; la diferencia no está en los datos
+  exportados disponibles, no se inventó)
+- Eventos: **3** · Órdenes de compra: **3** · P&L: **5**
 - KPIs: **5** · Alertas: **3** · Food cost semanal: **6 días**
 - Estaciones: **1** · Precios de proveedor: **3**
 
-## Módulos
+## Persistencia
 
-Dashboard (KPIs, gráfica de food cost semanal, alertas, estaciones,
-precios de proveedor), Recetas Maestras (buscador + ficha), Subrecetas,
-Insumos (buscador, precio, stock, filtros Todos / $0 / Con precio /
-Stock bajo), Eventos & Banquetes, Órdenes de Compra y P&L.
-
-Diseño del primer Mise en Place: fondo gris muy claro cálido, tarjetas
-blancas con bordes finos y radios amplios, botones pill/segmentados,
-KPIs con badges pill y barras de progreso, selecciones negras con
-check blanco.
-
-## Icono
-
-Logo enviado por Cristhian en `assets/icon.png` (1024×1024). Se muestra
-en el login y el workflow genera los iconos Android
-(`mipmap-*/ic_launcher.png`) con `flutter_launcher_icons` tras
-`flutter create`.
+Cambios (CRUD, favoritas, compras, planificador, fotos registradas,
+configuración) se guardan en el teléfono con **shared_preferences**
+y sobreviven al cerrar la app. Restablecer en Configuración vuelve
+a la data original.
 
 ## Compilar el APK
 
-GitHub Actions: sube este proyecto a un repo, pestaña **Actions →
-Build APK → Run workflow**. El workflow genera la carpeta `android/`
-si no existe, instala dependencias, genera el icono y compila el APK
-release. Artefacto descargable: **MiseEnPlace-APK**.
+GitHub Actions: **Actions → Build APK → Run workflow**. El workflow
+genera `android/` si no existe, instala dependencias, genera el
+icono desde el logo y compila release. Artefacto: **MiseEnPlace-APK**.
 
-Local (con Flutter SDK instalado):
+Local (con Flutter SDK):
 
 ```bash
 flutter create --platforms=android --project-name mise_en_place .
@@ -56,7 +88,5 @@ dart run flutter_launcher_icons
 flutter build apk --release
 ```
 
-Nota: al correr `flutter create` en local, conserva `lib/main.dart` y
+Al correr `flutter create` en local, conserva `lib/main.dart` y
 `pubspec.yaml` de este proyecto (el workflow ya lo hace solo).
-
-Versión: 1.0.0+1

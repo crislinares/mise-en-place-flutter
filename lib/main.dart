@@ -1,13 +1,30 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const bg = Color(0xFFF5F5F2);
-const borderC = Color(0xFFE4E4E0);
-const ink = Color(0xFF171713);
-const muted = Color(0xFF6B6B64);
+const bg = Color(0xFFF8F8F5);
+// Gris mate de la paleta gastro para inicio/login.
+const matteGray = Color(0xFFC4C4C4);
+const graphite = Color(0xFF4A4A44);
+const borderC = Color(0xFFE8E8E1);
+const ink = Color(0xFF23231F);
+const muted = Color(0xFF8B8B83);
+// Iconos elegantes en tono claro moderno.
+const iconSoft = Color(0xFF9A9A91);
+const softFill = Color(0xFFF0F0EA);
+const chartColors = [
+  Color(0xFF2E2E2A),
+  Color(0xFF7C7C73),
+  Color(0xFFB7B7AC),
+  Color(0xFFD9D9D0),
+  Color(0xFF55554E),
+];
 const red = Color(0xFFE63A3A);
 
 Map<String, dynamic> D = {};
@@ -120,20 +137,20 @@ class App extends StatelessWidget {
             backgroundColor: Colors.white,
             elevation: 0,
             height: 72,
-            indicatorColor: const Color(0xFFE9E9E2),
+            indicatorColor: const Color(0xFFECECE5),
             labelTextStyle: WidgetStateProperty.resolveWith(
               (states) => TextStyle(
                 fontSize: 12,
                 fontWeight: states.contains(WidgetState.selected)
                     ? FontWeight.w700
                     : FontWeight.w500,
-                color: ink,
+                color: states.contains(WidgetState.selected) ? ink : muted,
               ),
             ),
             iconTheme: WidgetStateProperty.resolveWith(
               (states) => IconThemeData(
-                color: ink,
-                size: states.contains(WidgetState.selected) ? 26 : 24,
+                color: states.contains(WidgetState.selected) ? ink : iconSoft,
+                size: states.contains(WidgetState.selected) ? 25 : 23,
               ),
             ),
           ),
@@ -144,8 +161,9 @@ class App extends StatelessWidget {
               borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
             ),
           ),
+          iconTheme: const IconThemeData(color: iconSoft, size: 22),
           listTileTheme: const ListTileThemeData(
-            iconColor: ink,
+            iconColor: iconSoft,
             textColor: ink,
           ),
           snackBarTheme: SnackBarThemeData(
@@ -203,15 +221,19 @@ class _SplashState extends State<Splash> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: matteGray,
         body: SafeArea(
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.all(32),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 32),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Image.asset('assets/icon.png',
-                    width: 300, height: 300, fit: BoxFit.contain),
-                const SizedBox(height: 8),
+                // Logo recortado y transparente, grande sobre el gris mate.
+                Image.asset('assets/logo.png',
+                    width: (MediaQuery.sizeOf(context).width * 0.94)
+                        .clamp(320.0, 560.0)
+                        .toDouble(),
+                    fit: BoxFit.contain),
+                const SizedBox(height: 18),
                 const Text('gastro',
                     style: TextStyle(
                         fontSize: 34,
@@ -219,7 +241,7 @@ class _SplashState extends State<Splash> {
                         letterSpacing: -0.5)),
                 const SizedBox(height: 4),
                 const Text('Recipes cuisine book',
-                    style: TextStyle(color: muted, fontSize: 14)),
+                    style: TextStyle(color: graphite, fontSize: 14)),
                 const SizedBox(height: 32),
                 const SizedBox(
                     width: 28,
@@ -252,24 +274,24 @@ class _LoginState extends State<Login> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+        backgroundColor: matteGray,
         body: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 480),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
-                    child: Image.asset('assets/icon.png',
-                        width: 260, height: 260, fit: BoxFit.contain)),
-                const SizedBox(height: 20),
+                // Logo recortado y transparente, grande sobre el gris mate.
+                Image.asset('assets/logo.png',
+                    width: double.infinity, fit: BoxFit.contain),
+                const SizedBox(height: 28),
                 const Text('¡Hola, bienvenido de nuevo!',
                     textAlign: TextAlign.center,
                     style:
                         TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 const Text('Ingresa tu contraseña para continuar.',
-                    style: TextStyle(color: muted)),
+                    style: TextStyle(color: graphite)),
                 const SizedBox(height: 22),
                 TextField(
                   controller: c,
@@ -300,6 +322,8 @@ class _LoginState extends State<Login> {
                 const SizedBox(height: 12),
                 OutlinedButton(
                     style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: ink,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(999))),
                     onPressed: () {
@@ -309,7 +333,7 @@ class _LoginState extends State<Login> {
                     child: const Text('1991')),
                 const SizedBox(height: 28),
                 const Text('gastro · Recipes cuisine book',
-                    style: TextStyle(color: muted, fontSize: 12)),
+                    style: TextStyle(color: graphite, fontSize: 12)),
               ]),
             ),
           ),
@@ -392,6 +416,155 @@ Widget bar(double pct) => ClipRRect(
           backgroundColor: const Color(0xFFF0F0EB),
           color: ink),
     );
+
+/// Gráfica de dona elegante (sin paquetes externos).
+class DonutPainter extends CustomPainter {
+  final List<double> values;
+  final List<Color> colors;
+  const DonutPainter(this.values, this.colors);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = values.fold<double>(0, (a, b) => a + b);
+    if (total <= 0) return;
+    final rect = Offset.zero & size;
+    var start = -math.pi / 2;
+    for (var i = 0; i < values.length; i++) {
+      final sweep = values[i] / total * math.pi * 2;
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 22
+        ..strokeCap = StrokeCap.butt
+        ..color = colors[i % colors.length];
+      canvas.drawArc(rect.deflate(13), start + 0.015, sweep - 0.03, false, paint);
+      start += sweep;
+    }
+  }
+  @override
+  bool shouldRepaint(DonutPainter old) => old.values != values;
+}
+
+Widget donutChart(String title, List<MapEntry<String, num>> rows,
+    {String centerTop = '', String centerBottom = ''}) {
+  final total = rows.fold<double>(0, (a, e) => a + e.value.toDouble());
+  return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+    const SizedBox(height: 14),
+    Row(children: [
+      SizedBox(
+        width: 132, height: 132,
+        child: Stack(alignment: Alignment.center, children: [
+          CustomPaint(
+              size: const Size(132, 132),
+              painter: DonutPainter(
+                  rows.map((e) => e.value.toDouble()).toList(), chartColors)),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(centerTop,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(centerBottom,
+                style: const TextStyle(fontSize: 10, color: muted)),
+          ]),
+        ]),
+      ),
+      const SizedBox(width: 18),
+      Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < rows.length; i++) ...[
+          Row(children: [
+            Container(
+                width: 10, height: 10,
+                decoration: BoxDecoration(
+                    color: chartColors[i % chartColors.length],
+                    borderRadius: BorderRadius.circular(3))),
+            const SizedBox(width: 8),
+            Expanded(child: Text(rows[i].key,
+                style: const TextStyle(fontSize: 13),
+                overflow: TextOverflow.ellipsis)),
+            Text('${rows[i].value}',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          ]),
+          Padding(
+              padding: const EdgeInsets.only(left: 18, top: 2, bottom: 8),
+              child: Text(
+                  total == 0 ? '0%' : '${(rows[i].value / total * 100).toStringAsFixed(1)}%',
+                  style: const TextStyle(fontSize: 11, color: muted))),
+        ],
+      ])),
+    ]),
+  ]));
+}
+
+/// Barras verticales elegantes con etiquetas y valores.
+Widget verticalBars(String title, List<MapEntry<String, num>> rows,
+    {String Function(num)? fmt}) {
+  final maxV = rows.fold<double>(1, (a, e) => e.value > a ? e.value.toDouble() : a);
+  return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+    const SizedBox(height: 16),
+    SizedBox(
+      height: 168,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (var i = 0; i < rows.length; i++)
+          Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Text(fmt != null ? fmt(rows[i].value) : '${rows[i].value}',
+                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 6),
+            Container(
+                height: (108 * rows[i].value / maxV).clamp(4, 108).toDouble(),
+                margin: const EdgeInsets.symmetric(horizontal: 7),
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          chartColors[i % chartColors.length].withValues(alpha: 0.72),
+                          chartColors[i % chartColors.length],
+                        ]),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(9)))),
+            const SizedBox(height: 8),
+            Text(rows[i].key,
+                style: const TextStyle(fontSize: 10, color: muted),
+                maxLines: 2, textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis),
+          ])),
+      ]),
+    ),
+  ]));
+}
+
+/// Barras horizontales elegantes (reemplaza las barras simples anteriores).
+Widget horizontalBars(String title, List<MapEntry<String, num>> rows,
+    {String Function(num)? fmt, int take = 6}) {
+  final shown = rows.take(take).toList();
+  final maxV = shown.fold<double>(1, (a, e) => e.value > a ? e.value.toDouble() : a);
+  return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+    const SizedBox(height: 14),
+    if (shown.isEmpty)
+      const Text('Sin datos todavía.', style: TextStyle(color: muted)),
+    for (var i = 0; i < shown.length; i++) ...[
+      Row(children: [
+        Expanded(child: Text(shown[i].key,
+            style: const TextStyle(fontSize: 13),
+            overflow: TextOverflow.ellipsis)),
+        const SizedBox(width: 8),
+        Text(fmt != null ? fmt(shown[i].value) : '${shown[i].value}',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+      ]),
+      const SizedBox(height: 5),
+      ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+              value: (shown[i].value / maxV).clamp(0, 1).toDouble(),
+              minHeight: 9,
+              backgroundColor: softFill,
+              color: chartColors[i % chartColors.length])),
+      const SizedBox(height: 12),
+    ],
+  ]));
+}
 
 Widget blackDropdown(String value, List<String> opts, ValueChanged<String> on) =>
     Container(
@@ -488,18 +661,18 @@ const views = [
   'Configuración',
 ];
 const viewIcons = [
-  Icons.dashboard_outlined,
-  Icons.auto_graph,
+  Icons.space_dashboard_outlined,
+  Icons.insights_outlined,
   Icons.inventory_2_outlined,
-  Icons.menu_book_outlined,
-  Icons.blender_outlined,
-  Icons.list_alt_outlined,
+  Icons.restaurant_menu_outlined,
+  Icons.soup_kitchen_outlined,
+  Icons.category_outlined,
   Icons.warehouse_outlined,
-  Icons.shopping_cart_outlined,
-  Icons.calendar_month_outlined,
-  Icons.celebration_outlined,
-  Icons.build_outlined,
-  Icons.bar_chart_outlined,
+  Icons.shopping_bag_outlined,
+  Icons.event_note_outlined,
+  Icons.wine_bar_outlined,
+  Icons.tune_outlined,
+  Icons.analytics_outlined,
   Icons.settings_outlined,
 ];
 
@@ -583,11 +756,19 @@ class _HomeState extends State<Home> {
             ListTile(
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-              leading: Icon(viewIcons[i],
-                  color: idx == i ? Colors.white : ink),
+              leading: Container(
+                  width: 38, height: 38,
+                  decoration: BoxDecoration(
+                      color: idx == i ? ink : softFill,
+                      shape: BoxShape.circle),
+                  child: Icon(viewIcons[i],
+                      size: 20, color: idx == i ? Colors.white : iconSoft)),
               title: Text(views[i],
-                  style: TextStyle(color: idx == i ? Colors.white : ink)),
-              tileColor: idx == i ? ink : null,
+                  style: TextStyle(
+                      color: ink,
+                      fontWeight:
+                          idx == i ? FontWeight.w800 : FontWeight.w500)),
+              tileColor: idx == i ? softFill : null,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999)),
               onTap: () {
@@ -610,24 +791,24 @@ class _HomeState extends State<Home> {
         },
         destinations: const [
           NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard),
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
               label: 'Inicio'),
           NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined),
-              selectedIcon: Icon(Icons.menu_book),
+              icon: Icon(Icons.restaurant_menu_outlined),
+              selectedIcon: Icon(Icons.restaurant_menu),
               label: 'Recetas'),
           NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2),
+              icon: Icon(Icons.category_outlined),
+              selectedIcon: Icon(Icons.category),
               label: 'Insumos'),
           NavigationDestination(
-              icon: Icon(Icons.celebration_outlined),
-              selectedIcon: Icon(Icons.celebration),
+              icon: Icon(Icons.event_available_outlined),
+              selectedIcon: Icon(Icons.event_available),
               label: 'Eventos'),
           NavigationDestination(
-              icon: Icon(Icons.more_horiz_outlined),
-              selectedIcon: Icon(Icons.more_horiz),
+              icon: Icon(Icons.apps_outlined),
+              selectedIcon: Icon(Icons.apps),
               label: 'Más'),
         ],
       ),
@@ -645,8 +826,11 @@ class DashboardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kpis = L('kpis');
-    final weekly = L('weeklyCosts');
-    final maxV = weekly.fold<double>(1, (a, e) => N(M(e)['value']) > a ? N(M(e)['value']) : a);
+    final insumos = L('insumos');
+    final conPrecio = insumos.where((e) => N(M(e)['price']) > 0).length;
+    final sinPrecio = insumos.length - conPrecio;
+    final expensive = [...L('recipes')]
+      ..sort((a, b) => N(M(b)['cost']).compareTo(N(M(a)['cost'])));
     return page([
       section('Dashboard Ejecutivo',
           '${L('recipes').length} recetas · ${L('subrecipes').length} subrecetas · ${L('insumos').length} insumos · ${L('fichas').length} fichas GO DELI'),
@@ -688,42 +872,30 @@ class DashboardView extends StatelessWidget {
             ),
           ),
       ]),
-      section('Curva de food cost semanal', 'Toca un día para editar su valor'),
-      card(Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final w in weekly)
-            Expanded(
-              child: InkWell(
-                onTap: () async {
-                  final m = M(w);
-                  final r = await formDialog(
-                      context, 'Editar food cost', ['dayLabel', 'value'], m);
-                  if (r != null) {
-                    m['dayLabel'] = r['dayLabel'];
-                    m['value'] = N(r['value']);
-                    replaceById('weeklyCosts', m);
-                    refresh();
-                  }
-                },
-                child: Column(children: [
-                  Text('${N(M(w)['value'])}%',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Container(
-                      height: 90 * N(M(w)['value']) / maxV,
-                      margin: const EdgeInsets.symmetric(horizontal: 6),
-                      decoration: BoxDecoration(
-                          color: N(M(w)['isToday']) == 1 ? red : ink,
-                          borderRadius: BorderRadius.circular(999))),
-                  const SizedBox(height: 6),
-                  Text(S(M(w)['dayLabel']),
-                      style: const TextStyle(fontSize: 11, color: muted)),
-                ]),
-              ),
-            ),
-        ],
-      )),
+      section('Gráficas', 'Resumen visual de tu operación'),
+      donutChart(
+          'Insumos por precio',
+          [
+            MapEntry('Con precio', conPrecio),
+            MapEntry('En \$0 pendiente', sinPrecio),
+          ],
+          centerTop: '${insumos.length}',
+          centerBottom: 'insumos'),
+      verticalBars(
+          'Eventos por monto',
+          L('events')
+              .map((e) => MapEntry(
+                  S(M(e)['name']).split(' ').take(2).join(' '),
+                  N(M(e)['amount'])))
+              .toList(),
+          fmt: (v) => money(v)),
+      horizontalBars(
+          'Recetas de mayor costo',
+          expensive
+              .map((e) => MapEntry(S(M(e)['name']), N(M(e)['cost'])))
+              .toList(),
+          fmt: (v) => money(v),
+          take: 5),
       section('Matriz P&L operativa'),
       for (final p in L('plRows'))
         card(Row(children: [
@@ -843,20 +1015,8 @@ class NovaDashboard extends StatelessWidget {
           Text(l, style: const TextStyle(color: muted, fontSize: 12)),
           Text(v, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         ])));
-    Widget chart(String title, List<MapEntry<String, num>> rows) => card(
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          for (final r in rows.take(6)) ...[
-            Row(children: [
-              Expanded(child: Text(r.key, overflow: TextOverflow.ellipsis)),
-              badge('${r.value}'),
-            ]),
-            const SizedBox(height: 4),
-            bar(rows.isEmpty ? 0 : r.value / rows.first.value * 100),
-            const SizedBox(height: 8),
-          ],
-        ]));
+    Widget chart(String title, List<MapEntry<String, num>> rows) =>
+        horizontalBars(title, rows);
     return page([
       section('Nova · Dashboard', 'KPIs, gráficas, alertas y favoritas'),
       Wrap(spacing: 10, runSpacing: 10, children: [
@@ -1183,41 +1343,170 @@ void toggleFav(dynamic id, VoidCallback refresh) {
   refresh();
 }
 
-Widget photoSection(BuildContext ctx, String key, VoidCallback refresh) {
+/// Rutas de fotos guardadas en el teléfono para una receta/ficha.
+/// Compatibilidad: versiones anteriores guardaban solo el conteo (número);
+/// esos registros se leen como sin rutas y no se inventan fotos.
+List<String> photoPaths(String key) {
   final photos = M(D['_photos'] ?? {});
-  final count = N(photos[key]).round();
-  void add(String src) {
-    photos[key] = count + 1;
+  final v = photos[key];
+  if (v is List) return v.map((e) => '$e').where((e) => e.isNotEmpty).toList();
+  return [];
+}
+
+String? coverPhoto(String key) {
+  final paths = photoPaths(key);
+  for (final path in paths) {
+    if (File(path).existsSync()) return path;
+  }
+  return null;
+}
+
+Widget coverThumb(String key, {double size = 52}) {
+  final path = coverPhoto(key);
+  if (path == null) {
+    return Container(
+        width: size, height: size,
+        decoration: BoxDecoration(
+            color: softFill, borderRadius: BorderRadius.circular(14)),
+        child: const Icon(Icons.restaurant_outlined, color: iconSoft));
+  }
+  return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Image.file(File(path),
+          width: size, height: size, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Container(
+              width: size, height: size, color: softFill,
+              child: const Icon(Icons.image_not_supported_outlined,
+                  color: iconSoft))));
+}
+
+Widget photoSection(BuildContext ctx, String key, VoidCallback refresh) {
+  final paths = photoPaths(key);
+
+  Future<void> pick(ImageSource source) async {
+    try {
+      // Busca la imagen en la galería del dispositivo (o cámara).
+      final picked = await ImagePicker().pickImage(
+          source: source, maxWidth: 1800, imageQuality: 88);
+      if (picked == null) return; // canceló en la galería
+      // Copia a documentos de la app: persiste al cerrar y no depende
+      // de la caché temporal del selector.
+      final docs = await getApplicationDocumentsDirectory();
+      final dir = Directory('${docs.path}/gastro_photos');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      final ext = picked.path.contains('.')
+          ? picked.path.split('.').last.toLowerCase()
+          : 'jpg';
+      final dest =
+          '${dir.path}/$key-${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await File(picked.path).copy(dest);
+      final photos = M(D['_photos'] ?? {});
+      photos[key] = [...photoPaths(key), dest];
+      D['_photos'] = photos;
+      refresh();
+      if (ctx.mounted) {
+        snack(ctx, source == ImageSource.gallery
+            ? 'Foto agregada desde la galería. La primera es portada.'
+            : 'Foto agregada. La primera es portada.');
+      }
+    } catch (_) {
+      if (ctx.mounted) {
+        snack(ctx, 'No se pudo abrir la galería. Inténtalo de nuevo.');
+      }
+    }
+  }
+
+  Future<void> remove(String path) async {
+    final photos = M(D['_photos'] ?? {});
+    photos[key] = photoPaths(key).where((e) => e != path).toList();
     D['_photos'] = photos;
     refresh();
-    snack(ctx, 'Foto registrada desde $src. Primera foto = portada.');
+    try {
+      final f = File(path);
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
   }
 
   return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    const Text('Fotos del platillo',
-        style: TextStyle(fontWeight: FontWeight.w800)),
-    Text(count == 0 ? 'Sin fotos todavía.' : '$count foto(s) · la primera es portada',
+    Row(children: [
+      const Icon(Icons.photo_library_outlined, color: iconSoft, size: 20),
+      const SizedBox(width: 8),
+      const Text('Fotos del platillo',
+          style: TextStyle(fontWeight: FontWeight.w800)),
+    ]),
+    const SizedBox(height: 4),
+    Text(
+        paths.isEmpty
+            ? 'Sin fotos todavía. Busca una imagen en la galería de tu dispositivo.'
+            : '${paths.length} foto(s) · la primera es portada',
         style: const TextStyle(color: muted, fontSize: 12)),
-    const SizedBox(height: 10),
-    Wrap(spacing: 8, children: [
+    if (paths.isNotEmpty) ...[
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 112,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: paths.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, i) => Stack(children: [
+            GestureDetector(
+              onTap: () => showDialog(
+                  context: ctx,
+                  builder: (_) => Dialog(
+                      insetPadding: const EdgeInsets.all(16),
+                      child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: Image.file(File(paths[i]),
+                              fit: BoxFit.contain)))),
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.file(File(paths[i]),
+                      width: 112, height: 112, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                          width: 112, height: 112, color: softFill,
+                          child: const Icon(
+                              Icons.image_not_supported_outlined,
+                              color: iconSoft)))),
+            ),
+            if (i == 0)
+              Positioned(
+                  left: 6, top: 6,
+                  child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999)),
+                      child: const Text('Portada',
+                          style: TextStyle(
+                              fontSize: 10, fontWeight: FontWeight.w800)))),
+            Positioned(
+                right: 2, top: 2,
+                child: IconButton(
+                    tooltip: 'Eliminar foto',
+                    style: IconButton.styleFrom(
+                        backgroundColor:
+                            Colors.white.withValues(alpha: 0.92),
+                        minimumSize: const Size(32, 32),
+                        padding: EdgeInsets.zero),
+                    icon: const Icon(Icons.delete_outline,
+                        size: 17, color: graphite),
+                    onPressed: () => remove(paths[i]))),
+          ]),
+        ),
+      ),
+    ],
+    const SizedBox(height: 12),
+    Wrap(spacing: 8, runSpacing: 8, children: [
       FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: ink),
-          onPressed: () => add('galería'),
+          onPressed: () => pick(ImageSource.gallery),
           icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('Subir imagen desde galería')),
+          label: const Text('Buscar imagen en galería')),
       OutlinedButton.icon(
-          onPressed: () => add('cámara'),
+          onPressed: () => pick(ImageSource.camera),
           icon: const Icon(Icons.camera_alt_outlined),
           label: const Text('Tomar foto')),
-      if (count > 0)
-        OutlinedButton.icon(
-            onPressed: () {
-              photos[key] = count - 1;
-              D['_photos'] = photos;
-              refresh();
-            },
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Eliminar foto')),
     ]),
   ]));
 }
@@ -1295,10 +1584,16 @@ class _RecipesViewState extends State<RecipesView> {
         final m = M(rows[i - 1]);
         return card(ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: IconButton(
-              icon: Icon(
-                  favs.contains('${m['id']}') ? Icons.star : Icons.star_border),
-              onPressed: () => toggleFav(m['id'], widget.refresh)),
+          leading: Row(mainAxisSize: MainAxisSize.min, children: [
+            coverThumb('recipe-${m['id']}'),
+            IconButton(
+                icon: Icon(
+                    favs.contains('${m['id']}')
+                        ? Icons.star
+                        : Icons.star_border,
+                    color: favs.contains('${m['id']}') ? ink : iconSoft),
+                onPressed: () => toggleFav(m['id'], widget.refresh)),
+          ]),
           title: Text(S(m['name']),
               style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(
@@ -1469,6 +1764,7 @@ class FichasPage extends StatelessWidget {
           for (final f in L('fichas'))
             card(ListTile(
               contentPadding: EdgeInsets.zero,
+              leading: coverThumb('ficha-${M(f)['id']}'),
               title: Text(S(M(f)['name']),
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(
@@ -2160,10 +2456,6 @@ class ReportsView extends StatelessWidget {
     for (final k in L('kpis')) {
       b.writeln('- ${S(M(k)['label'])}: ${S(M(k)['primaryValue'])} ${S(M(k)['secondaryValue'])}');
     }
-    b.writeln('\nFood cost semanal:');
-    for (final w in L('weeklyCosts')) {
-      b.writeln('- ${S(M(w)['dayLabel'])}: ${N(M(w)['value'])}%');
-    }
     b.writeln('\nPendientes sin inventar: mano de obra, overhead, costos fijos, vida útil y PVP en \$0 pendiente.');
     return b.toString();
   }
@@ -2174,6 +2466,23 @@ class ReportsView extends StatelessWidget {
       ..sort((a, b) => N(M(b)['cost']).compareTo(N(M(a)['cost'])));
     return page([
       section('Reportes & Métricas'),
+      donutChart(
+          'Insumos por precio',
+          [
+            MapEntry('Con precio',
+                L('insumos').where((e) => N(M(e)['price']) > 0).length),
+            MapEntry('En \$0 pendiente',
+                L('insumos').where((e) => N(M(e)['price']) == 0).length),
+          ],
+          centerTop: '${L('insumos').length}',
+          centerBottom: 'insumos'),
+      horizontalBars(
+          'Recetas de mayor costo',
+          expensive
+              .map((e) => MapEntry(S(M(e)['name']), N(M(e)['cost'])))
+              .toList(),
+          fmt: (v) => money(v),
+          take: 6),
       card(SelectableText(report())),
       FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: ink),

@@ -1,15 +1,18 @@
-# Mise en Place — APK Flutter (paridad completa)
+# Mise en Place Dashboard Copia — APK Flutter (paridad completa)
 
 App Android en español, rehecha para **paridad con el primer Mise en
-Place Dashboard** de Cristhian en Muse (no la versión reducida de
-7 módulos). Versión **1.1.0+2**, 2026-12-16.
+Place Dashboard Copia** de Cristhian en Muse (no la versión reducida de
+7 módulos). Versión **1.2.0+3**, 2026-12-17.
 
 ## Entrada
 
 Pantalla “¡Hola, bienvenido de nuevo!”, campo **Contraseña**, botón
 negro **Entrar**, pie “Mise en Place · Culinary ERP”. Solo contraseña,
-sin correo: **1991** (visible y tocable). Logo rojo de Cristhian
-(`assets/icon.png`) en login e icono Android vía `flutter_launcher_icons`.
+sin correo: **1991** (visible y tocable). Logo nuevo **gastro |
+Recipes cuisine book** de Cristhian (`assets/icon.png`, PNG real
+1024×1024 cuadrado) en login, encabezado/menú lateral e icono
+Android vía `flutter_launcher_icons`. Nombre de la app:
+**Mise en Place Dashboard Copia**.
 
 Diseño: fondo `#f5f5f2`, tarjetas blancas bordes `#e4e4e0` radio
 amplio, botones pill/segmentados, badges pill, barras de progreso,

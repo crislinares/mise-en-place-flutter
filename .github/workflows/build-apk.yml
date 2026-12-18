@@ -35,6 +35,11 @@ jobs:
             cp /tmp/pubspec.yaml.bak pubspec.yaml
           fi
 
+      - name: Nombre de la app Android
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="Mise en Place Dashboard Copia"/' android/app/src/main/AndroidManifest.xml
+          grep -o 'android:label="[^"]*"' android/app/src/main/AndroidManifest.xml
+
       - name: Instalar dependencias
         run: flutter pub get
 

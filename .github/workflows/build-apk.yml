@@ -40,6 +40,22 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="gastro"/' android/app/src/main/AndroidManifest.xml
           grep -o 'android:label="[^"]*"' android/app/src/main/AndroidManifest.xml
 
+      - name: Splash nativo gastro
+        run: |
+          mkdir -p android/app/src/main/res/drawable-nodpi android/app/src/main/res/drawable-v21
+          cp assets/icon.png android/app/src/main/res/drawable-nodpi/launch_image.png
+          for d in drawable drawable-v21; do
+            cat > android/app/src/main/res/$d/launch_background.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@android:color/white" />
+              <item>
+                  <bitmap android:gravity="center" android:src="@drawable/launch_image" />
+              </item>
+          </layer-list>
+          XML
+          done
+
       - name: Instalar dependencias
         run: flutter pub get
 

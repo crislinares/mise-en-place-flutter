@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,6 +31,16 @@ void ensureDefaults() {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Estilo nativo Android: barra de estado transparente, iconos oscuros,
+  // contenido de borde a borde (edge-to-edge).
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.white,
+    systemNavigationBarIconBrightness: Brightness.dark,
+  ));
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   prefs = await SharedPreferences.getInstance();
   final saved = prefs.getString(stateKey);
   if (saved != null) {
@@ -46,23 +57,178 @@ class App extends StatelessWidget {
   const App({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Mise en Place Dashboard Copia',
+        title: 'gastro',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
+          // Material 3 nativo Android, tipografía del sistema (Roboto).
+          useMaterial3: true,
+          brightness: Brightness.light,
           scaffoldBackgroundColor: bg,
-          colorScheme: ColorScheme.fromSeed(seedColor: ink),
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: ink,
+            brightness: Brightness.light,
+            primary: ink,
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            onSurface: ink,
+          ),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: bg,
+            foregroundColor: ink,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            centerTitle: false,
+            systemOverlayStyle: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.dark,
+              statusBarBrightness: Brightness.light,
+            ),
+          ),
+          chipTheme: ChipThemeData(
+            backgroundColor: Colors.white,
+            selectedColor: ink,
+            checkmarkColor: Colors.white,
+            side: const BorderSide(color: borderC),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999)),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: ink,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999)),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: ink,
+              side: const BorderSide(color: borderC),
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999)),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(foregroundColor: ink),
+          ),
+          navigationBarTheme: NavigationBarThemeData(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            height: 72,
+            indicatorColor: const Color(0xFFE9E9E2),
+            labelTextStyle: WidgetStateProperty.resolveWith(
+              (states) => TextStyle(
+                fontSize: 12,
+                fontWeight: states.contains(WidgetState.selected)
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                color: ink,
+              ),
+            ),
+            iconTheme: WidgetStateProperty.resolveWith(
+              (states) => IconThemeData(
+                color: ink,
+                size: states.contains(WidgetState.selected) ? 26 : 24,
+              ),
+            ),
+          ),
+          drawerTheme: const DrawerThemeData(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
+            ),
+          ),
+          listTileTheme: const ListTileThemeData(
+            iconColor: ink,
+            textColor: ink,
+          ),
+          snackBarTheme: SnackBarThemeData(
+            backgroundColor: ink,
+            contentTextStyle: const TextStyle(color: Colors.white),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14)),
+          ),
+          progressIndicatorTheme:
+              const ProgressIndicatorThemeData(color: ink),
+          dividerTheme: const DividerThemeData(color: borderC, thickness: 1),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
             fillColor: Colors.white,
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 borderSide: const BorderSide(color: borderC)),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 borderSide: const BorderSide(color: borderC)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: ink, width: 1.5)),
           ),
         ),
-        home: const Login(),
+        home: const Splash(),
+      );
+}
+
+/// Splash nativo gastro: logo, nombre y carga breve antes del login.
+class Splash extends StatefulWidget {
+  const Splash({super.key});
+  @override
+  State<Splash> createState() => _SplashState();
+}
+
+class _SplashState extends State<Splash> {
+  Timer? _timer;
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 1100), () {
+      if (!mounted) return;
+      Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => const Login()));
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Image.asset('assets/icon.png',
+                    width: 300, height: 300, fit: BoxFit.contain),
+                const SizedBox(height: 8),
+                const Text('gastro',
+                    style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5)),
+                const SizedBox(height: 4),
+                const Text('Recipes cuisine book',
+                    style: TextStyle(color: muted, fontSize: 14)),
+                const SizedBox(height: 32),
+                const SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(strokeWidth: 3)),
+              ]),
+            ),
+          ),
+        ),
       );
 }
 
@@ -142,7 +308,7 @@ class _LoginState extends State<Login> {
                     },
                     child: const Text('1991')),
                 const SizedBox(height: 28),
-                const Text('Mise en Place Dashboard Copia · Culinary ERP',
+                const Text('gastro · Recipes cuisine book',
                     style: TextStyle(color: muted, fontSize: 12)),
               ]),
             ),
@@ -345,6 +511,9 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   int idx = 0;
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  // Destinos principales de la barra inferior nativa; el resto va en el drawer.
+  static const _mainViews = [0, 3, 5, 9];
   void refresh() {
     save();
     setState(() {});
@@ -369,6 +538,7 @@ class _HomeState extends State<Home> {
       _ => ConfigView(refresh: refresh),
     };
     return Scaffold(
+      key: _scaffoldKey,
       appBar: AppBar(
         backgroundColor: bg,
         elevation: 0,
@@ -402,15 +572,17 @@ class _HomeState extends State<Home> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text('Mise en Place Dashboard Copia',
+                      Text('gastro',
                           style: TextStyle(
                               fontWeight: FontWeight.w800, fontSize: 18)),
-                      Text('Culinary ERP',
+                      Text('Recipes cuisine book',
                           style: TextStyle(color: muted, fontSize: 12)),
                     ])),
               ])),
           for (var i = 0; i < views.length; i++)
             ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
               leading: Icon(viewIcons[i],
                   color: idx == i ? Colors.white : ink),
               title: Text(views[i],
@@ -425,14 +597,40 @@ class _HomeState extends State<Home> {
             ),
         ]),
       ),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: chips(views, views[idx],
-              (v) => setState(() => idx = views.indexOf(v))),
-        ),
-        Expanded(child: body),
-      ]),
+      body: body,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex:
+            _mainViews.contains(idx) ? _mainViews.indexOf(idx) : 4,
+        onDestinationSelected: (i) {
+          if (i == 4) {
+            _scaffoldKey.currentState?.openDrawer();
+          } else {
+            setState(() => idx = _mainViews[i]);
+          }
+        },
+        destinations: const [
+          NavigationDestination(
+              icon: Icon(Icons.dashboard_outlined),
+              selectedIcon: Icon(Icons.dashboard),
+              label: 'Inicio'),
+          NavigationDestination(
+              icon: Icon(Icons.menu_book_outlined),
+              selectedIcon: Icon(Icons.menu_book),
+              label: 'Recetas'),
+          NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined),
+              selectedIcon: Icon(Icons.inventory_2),
+              label: 'Insumos'),
+          NavigationDestination(
+              icon: Icon(Icons.celebration_outlined),
+              selectedIcon: Icon(Icons.celebration),
+              label: 'Eventos'),
+          NavigationDestination(
+              icon: Icon(Icons.more_horiz_outlined),
+              selectedIcon: Icon(Icons.more_horiz),
+              label: 'Más'),
+        ],
+      ),
     );
   }
 }
@@ -2015,7 +2213,7 @@ class ConfigView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: Image.asset('assets/icon.png',
                     width: 64, height: 64, fit: BoxFit.contain)),
-            title: const Text('Mise en Place Dashboard Copia · Culinary ERP',
+            title: const Text('gastro · Recipes cuisine book',
                 style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${S(s['sede'])} · ${S(s['chef'])} · ${S(s['chef_role'])}')),
         Text('Cuenta regresiva: ${S(s['countdown_label'])} ${S(s['countdown'])}'),

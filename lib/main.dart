@@ -46,7 +46,7 @@ class App extends StatelessWidget {
   const App({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Mise en Place',
+        title: 'Mise en Place Dashboard Copia',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           scaffoldBackgroundColor: bg,
@@ -95,7 +95,7 @@ class _LoginState extends State<Login> {
                 ClipRRect(
                     borderRadius: BorderRadius.circular(28),
                     child: Image.asset('assets/icon.png',
-                        width: 112, height: 112, fit: BoxFit.cover)),
+                        width: 260, height: 260, fit: BoxFit.contain)),
                 const SizedBox(height: 20),
                 const Text('¡Hola, bienvenido de nuevo!',
                     textAlign: TextAlign.center,
@@ -142,7 +142,7 @@ class _LoginState extends State<Login> {
                     },
                     child: const Text('1991')),
                 const SizedBox(height: 28),
-                const Text('Mise en Place · Culinary ERP',
+                const Text('Mise en Place Dashboard Copia · Culinary ERP',
                     style: TextStyle(color: muted, fontSize: 12)),
               ]),
             ),
@@ -395,14 +395,14 @@ class _HomeState extends State<Home> {
                 ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: Image.asset('assets/icon.png',
-                        width: 56, height: 56, fit: BoxFit.cover)),
+                        width: 72, height: 72, fit: BoxFit.contain)),
                 const SizedBox(width: 12),
                 const Expanded(
                     child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text('Mise en Place',
+                      Text('Mise en Place Dashboard Copia',
                           style: TextStyle(
                               fontWeight: FontWeight.w800, fontSize: 18)),
                       Text('Culinary ERP',
@@ -2014,8 +2014,8 @@ class ConfigView extends StatelessWidget {
             leading: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.asset('assets/icon.png',
-                    width: 48, height: 48, fit: BoxFit.cover)),
-            title: const Text('Mise en Place · Culinary ERP',
+                    width: 64, height: 64, fit: BoxFit.contain)),
+            title: const Text('Mise en Place Dashboard Copia · Culinary ERP',
                 style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${S(s['sede'])} · ${S(s['chef'])} · ${S(s['chef_role'])}')),
         Text('Cuenta regresiva: ${S(s['countdown_label'])} ${S(s['countdown'])}'),

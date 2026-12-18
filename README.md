@@ -2,7 +2,7 @@
 
 App Android en español, rehecha para **paridad con el primer Mise en
 Place Dashboard Copia** de Cristhian en Muse (no la versión reducida de
-7 módulos). Versión **1.3.0+4**, 2026-12-17.
+7 módulos). Versión **1.4.0+5**, 2026-12-18.
 
 ## Entrada
 
@@ -12,6 +12,9 @@ sin correo: **1991** (visible y tocable). Logo nuevo **gastro |
 Recipes cuisine book** de Cristhian (`assets/icon.png`, PNG real
 1024×1024 cuadrado) en login, encabezado/menú lateral e icono
 Android vía `flutter_launcher_icons`. Nombre de la app: **gastro**.
+Inicio (splash nativo + pantalla de carga) y login con fondo
+**gris mate `#C4C4C4`** y logo gastro **más grande**
+(`assets/logo.png`, recortado y transparente, casi todo el ancho).
 
 Diseño nativo Android **Material 3**: fondo `#f5f5f2`, tarjetas
 blancas bordes `#e4e4e0`, botones pill, tipografía del sistema,

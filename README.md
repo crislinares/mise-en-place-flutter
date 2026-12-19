@@ -2,7 +2,7 @@
 
 App Android en español, rehecha para **paridad con el primer Mise en
 Place Dashboard Copia** de Cristhian en Muse (no la versión reducida de
-7 módulos). Versión **1.7.0+8**, 2026-12-18.
+7 módulos). Versión **1.8.0+9**, 2026-12-19.
 
 ## Entrada
 
@@ -14,7 +14,13 @@ transparente de Cristhian (`assets/logo_circular.png`) grande, a
 “¡Yooo, bienvenido de vuelta!”, campo **Contraseña** en gris claro
 sin borde, botón negro pill **Entrar** y **1991** visible y tocable
 como texto. Solo contraseña, sin correo, enlace mágico ni SSO.
-Nombre de la app: **gastro**. El inicio (splash nativo + pantalla de
+Nombre de la app: **gastro**. Igual a **Dashboard Preview Guardado**:
+toggle **Escritorio | Cel** en el login y en el encabezado (por defecto
+según el equipo; Escritorio = menú pill arriba y vista ancha en columnas,
+Cel = columna tipo teléfono con barra inferior; se puede forzar cualquiera
+en cualquier dispositivo y se guarda en el teléfono), **logo automático**
+(negro si el fondo de la paleta es claro, blanco si es oscuro, en splash,
+login, drawer, Configuración y Diseño) y **Buscar en web** (abajo). El inicio (splash nativo + pantalla de
 carga) conserva el logo gastro grande (`assets/logo.png`) sobre el
 gris mate; el icono Android sale de `assets/icon.png` vía
 `flutter_launcher_icons`.
@@ -23,12 +29,12 @@ Diseño nativo Android **Material 3**: fondo `#f5f5f2`, tarjetas
 blancas bordes `#e4e4e0`, botones pill, tipografía del sistema,
 splash gastro (nativo + pantalla de carga), barra inferior nativa
 con Inicio / Recetas / Insumos / Eventos / Más y drawer con las
-14 vistas (las 13 de paridad + **Diseño**), selecciones con check. Iconos elegantes en tono
+15 vistas (las 13 de paridad + **Buscar en web** + **Diseño**), selecciones con check. Iconos elegantes en tono
 claro moderno (gris suave, círculos claros en el drawer, barra
 inferior con iconos outline claros) y gráficas pro en grises
 (dona y barras) en Dashboard, Nova · Dashboard y Reportes.
 
-## Las 14 vistas
+## Las 15 vistas
 
 1. **Dashboard Ejecutivo** — KPIs editables, gráficas pro (dona de
    insumos por precio, barras de eventos por monto y recetas de mayor
@@ -47,25 +53,37 @@ inferior con iconos outline claros) y gráficas pro en grises
    eliminar; se copian a documentos de la app y persisten), pendientes
    mano de obra / overhead / costos fijos / vida útil / PVP en
    **$0 pendiente** sin inventar. Cantidades para **1 persona**.
-5. **Subrecetas** — buscador y CRUD completo.
-6. **Catálogo de Insumos** — filtros Todos / $0 / Con precio /
+5. **Buscar en web** — escribes el platillo y abre la búsqueda en
+   Google, Kiwilimón, RecetasGratis, Directo al Paladar o YouTube;
+   pegas la receta encontrada (nombre, fuente, porciones originales,
+   ingredientes y procedimiento) y se agrega como ficha **WEB-01,
+   WEB-02…** con cantidades ajustadas a **1 persona**, escandallo y
+   **costo pendiente** sin inventar precios. Queda **guardada de forma
+   permanente en el teléfono** (`shared_preferences`, clave
+   `gastro_web_recipes_v1`) aunque cierres la app, visible también en
+   Recetas Maestras, con detalle, “Usar receta · a compras” y eliminar.
+   Sin red en el teléfono trabaja y guarda igual; la búsqueda web sí
+   necesita conexión. La sincronización entre equipos y el link/QR de
+   Dashboard Preview Guardado quedan en la app de Muse, no en el APK.
+6. **Subrecetas** — buscador y CRUD completo.
+7. **Catálogo de Insumos** — filtros Todos / $0 / Con precio /
    Stock bajo, buscador y CRUD.
-7. **Inventarios & Almacén** — valorización, stock bajo, almacenes,
+8. **Inventarios & Almacén** — valorización, stock bajo, almacenes,
    ajuste de stock +/−.
-8. **Compras & Proveedores** — órdenes de compra CRUD con estado en
+9. **Compras & Proveedores** — órdenes de compra CRUD con estado en
    menú negro, precios críticos, proveedores del catálogo.
-9. **Planificador Producción** — estaciones KDS con avance,
+10. **Planificador Producción** — estaciones KDS con avance,
    planificador semanal, producción GO DELI, eventos.
-10. **Eventos & Banquetes** — CRUD, estado en menú negro, pax,
+11. **Eventos & Banquetes** — CRUD, estado en menú negro, pax,
     monto, % cobrado con barra.
-11. **Herramientas** — lista de compras automática/manual/exportable,
+12. **Herramientas** — lista de compras automática/manual/exportable,
     calculadora de costos por receta y personas, planificador
     semanal, respaldo JSON exportar/importar, importar insumos CSV.
-12. **Reportes & Métricas** — reporte exportable en texto, recetas
+13. **Reportes & Métricas** — reporte exportable en texto, recetas
     más caras, matriz P&L.
-13. **Configuración** — sede/chef editables, importaciones, datos
+14. **Configuración** — sede/chef editables, importaciones, datos
     locales y restablecer originales.
-14. **Diseño** — logo circular de Cristhian sin fondo
+15. **Diseño** — logo circular de Cristhian sin fondo
     (`assets/logo_circular.png`, transparente, GASTRO · CHRISTIAN
     LINARES · 199 · CREATIVA) y módulo para corregir/modificar la
     paleta de colores de toda la app: presets **Gris mate**,
@@ -96,7 +114,8 @@ fotos y captura de pendientes.
 ## Persistencia
 
 Cambios (CRUD, favoritas, compras, planificador, fotos registradas,
-configuración) se guardan en el teléfono con **shared_preferences**;
+configuración, modo Escritorio/Cel y recetas web guardadas) se guardan
+en el teléfono con **shared_preferences**;
 las fotos elegidas se copian a documentos de la app
 (`gastro_photos/`, vía `path_provider`) y sus rutas quedan en el
 estado guardado

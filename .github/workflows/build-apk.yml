@@ -60,6 +60,25 @@ jobs:
           XML
           done
 
+      - name: Permitir abrir enlaces web (Buscar en web)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          m = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          t = m.read_text()
+          queries = '''    <queries>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:scheme="https" />
+                  </intent>
+              </queries>
+          '''
+          if '<queries>' not in t:
+              t = t.replace('</manifest>', queries + '</manifest>')
+              m.write_text(t)
+          print('queries ok')
+          PYEOF
+
       - name: Instalar dependencias
         run: flutter pub get
 

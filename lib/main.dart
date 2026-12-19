@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // ===== Paleta de colores de la app (módulo Diseño) =====
 // Variables vivas: al cambiarlas y notificar, toda la app se repinta.
@@ -106,6 +107,89 @@ void loadPalette() {
   }
 }
 
+/// Logo automático: negro si el fondo es claro, blanco si es oscuro.
+/// Los assets del logo son negros con transparencia; se tiñen con srcIn.
+Color logoColorOn(Color background) =>
+    background.computeLuminance() > 0.35 ? Color(0xFF0F0F0F) : Colors.white;
+bool isLightBg(Color background) => background.computeLuminance() > 0.35;
+
+Widget autoLogo(String asset, Color background,
+        {double? width, double? height}) =>
+    Image.asset(asset,
+        width: width,
+        height: height,
+        fit: BoxFit.contain,
+        color: logoColorOn(background),
+        colorBlendMode: BlendMode.srcIn);
+
+// ===== Modo Escritorio / Cel =====
+// 'auto' = según el ancho del equipo; el toggle fuerza Escritorio o Cel
+// en cualquier dispositivo y se guarda en el teléfono.
+final displayModeNotifier = ValueNotifier<String>('auto');
+final displayModeKey = 'gastro_display_mode_v1';
+String displayMode = 'auto';
+
+bool isDesktopMode(BuildContext context) {
+  if (displayMode == 'escritorio') return true;
+  if (displayMode == 'cel') return false;
+  return MediaQuery.sizeOf(context).width >= 900;
+}
+
+Future<void> setDisplayMode(String mode) async {
+  displayMode = mode;
+  displayModeNotifier.value = mode;
+  await prefs.setString(displayModeKey, mode);
+}
+
+void loadDisplayMode() {
+  final saved = prefs.getString(displayModeKey);
+  if (saved == 'escritorio' || saved == 'cel') {
+    displayMode = saved!;
+    displayModeNotifier.value = saved;
+  }
+}
+
+/// Toggle pill «Escritorio | Cel» (login y encabezado), como en
+/// Dashboard Preview Guardado.
+Widget modeToggle(BuildContext context, {Color? background}) {
+  final desktop = isDesktopMode(context);
+  final onLight = isLightBg(background ?? bg);
+  final track = onLight ? Color(0x1A000000) : Color(0x33FFFFFF);
+  final selBg = onLight ? Color(0xFF0F0F0F) : Colors.white;
+  final selFg = onLight ? Color(0xFFE8E8E8) : Color(0xFF0F0F0F);
+  final fg = onLight ? Color(0xFF0F0F0F) : Colors.white;
+  Widget option(String label, IconData icon, bool selected, String mode) =>
+      InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setDisplayMode(mode),
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+              color: selected ? selBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 16, color: selected ? selFg : fg),
+            SizedBox(width: 6),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? selFg : fg)),
+          ]),
+        ),
+      );
+  return Container(
+    padding: EdgeInsets.all(4),
+    decoration:
+        BoxDecoration(color: track, borderRadius: BorderRadius.circular(999)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      option('Escritorio', Icons.desktop_windows_outlined, desktop,
+          'escritorio'),
+      option('Cel', Icons.smartphone_outlined, !desktop, 'cel'),
+    ]),
+  );
+}
+
 String hexOf(Color c) =>
     '#${c.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
 Color? parseHex(String t) {
@@ -156,6 +240,8 @@ Future<void> main() async {
   }
   ensureDefaults();
   loadPalette();
+  loadDisplayMode();
+  loadWebRecipes();
   runApp(App());
 }
 
@@ -164,7 +250,9 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
         valueListenable: paletteNotifier,
-        builder: (context, _, __) => MaterialApp(
+        builder: (context, _, __) => ValueListenableBuilder<String>(
+        valueListenable: displayModeNotifier,
+        builder: (context, ___, ____) => MaterialApp(
         title: 'gastro',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
@@ -285,6 +373,7 @@ class App extends StatelessWidget {
         ),
         home: Splash(),
         ),
+        ),
       );
 }
 
@@ -322,20 +411,24 @@ class _SplashState extends State<Splash> {
               padding: EdgeInsets.symmetric(horizontal: 18, vertical: 32),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 // Logo recortado y transparente, grande sobre el gris mate.
-                Image.asset('assets/logo.png',
+                autoLogo('assets/logo.png', matteGray,
                     width: (MediaQuery.sizeOf(context).width * 0.94)
                         .clamp(320.0, 560.0)
-                        .toDouble(),
-                    fit: BoxFit.contain),
+                        .toDouble()),
                 SizedBox(height: 18),
                 Text('gastro',
                     style: TextStyle(
+                        color: logoColorOn(matteGray),
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.5)),
                 SizedBox(height: 4),
                 Text('Recipes cuisine book',
-                    style: TextStyle(color: graphite, fontSize: 14)),
+                    style: TextStyle(
+                        color: isLightBg(matteGray)
+                            ? Color(0xFF333333)
+                            : Color(0xFFD6D6D6),
+                        fontSize: 14)),
                 SizedBox(height: 32),
                 SizedBox(
                     width: 28,
@@ -370,11 +463,16 @@ class _LoginState extends State<Login> {
   Widget build(BuildContext context) {
     // Login final de Dashboard Preview: gris mate plano, sin blanco,
     // sin tarjeta, sin borde, sin sombra y sin altura; solo texto.
-    final loginGray = Color(0xFFC4C4C4);
-    final loginInk = Color(0xFF0F0F0F);
-    final loginMuted = Color(0xFF333333);
-    final loginField = Color(0xFFD6D6D6);
-    final loginButtonText = Color(0xFFE8E8E8);
+    final loginGray = matteGray;
+    final loginLight = isLightBg(loginGray);
+    final loginInk = logoColorOn(loginGray);
+    final loginMuted =
+        loginLight ? Color(0xFF333333) : Color(0xFFD6D6D6);
+    final loginField =
+        loginLight ? Color(0xFFD6D6D6) : Color(0xFF333333);
+    final loginButtonText =
+        loginLight ? Color(0xFFE8E8E8) : Color(0xFF0F0F0F);
+    final desktop = isDesktopMode(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final sealWidth = screenWidth * 0.68 > 220 ? 220.0 : screenWidth * 0.68;
 
@@ -384,11 +482,12 @@ class _LoginState extends State<Login> {
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 480),
+            constraints: BoxConstraints(maxWidth: desktop ? 560 : 430),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               // Sello circular transparente, grande: 220 px como máximo.
-              Image.asset('assets/logo_circular.png',
-                  width: sealWidth, fit: BoxFit.contain),
+              // Negro en automático si el fondo es claro; blanco si oscuro.
+              autoLogo('assets/logo_circular.png', loginGray,
+                  width: sealWidth),
               SizedBox(height: 24),
               Text('¡Yooo, bienvenido de vuelta!',
                   textAlign: TextAlign.center,
@@ -462,6 +561,8 @@ class _LoginState extends State<Login> {
                   },
                   child: Text('1991')),
               SizedBox(height: 20),
+              modeToggle(context, background: loginGray),
+              SizedBox(height: 16),
               Text('gastro · Recipes cuisine book',
                   style: TextStyle(color: loginMuted, fontSize: 12)),
             ]),
@@ -781,6 +882,7 @@ final views = [
   'Nova · Dashboard',
   'Nova · Insumos',
   'Recetas Maestras',
+  'Buscar en web',
   'Subrecetas',
   'Catálogo de Insumos',
   'Inventarios & Almacén',
@@ -797,6 +899,7 @@ final viewIcons = [
   Icons.insights_outlined,
   Icons.inventory_2_outlined,
   Icons.restaurant_menu_outlined,
+  Icons.travel_explore_outlined,
   Icons.soup_kitchen_outlined,
   Icons.category_outlined,
   Icons.warehouse_outlined,
@@ -819,7 +922,7 @@ class _HomeState extends State<Home> {
   int idx = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   // Destinos principales de la barra inferior nativa; el resto va en el drawer.
-  static final _mainViews = [0, 3, 5, 9];
+  static final _mainViews = [0, 3, 6, 10];
   void refresh() {
     save();
     setState(() {});
@@ -833,17 +936,19 @@ class _HomeState extends State<Home> {
       1 => NovaDashboard(refresh: refresh),
       2 => NovaInsumos(refresh: refresh),
       3 => RecipesView(refresh: refresh),
-      4 => SubrecipesView(refresh: refresh),
-      5 => CatalogView(refresh: refresh),
-      6 => InventoryView(refresh: refresh),
-      7 => PurchasesView(refresh: refresh),
-      8 => PlannerView(refresh: refresh),
-      9 => EventsView(refresh: refresh),
-      10 => ToolsView(refresh: refresh),
-      11 => ReportsView(refresh: refresh),
-      12 => ConfigView(refresh: refresh),
+      4 => WebSearchView(refresh: refresh),
+      5 => SubrecipesView(refresh: refresh),
+      6 => CatalogView(refresh: refresh),
+      7 => InventoryView(refresh: refresh),
+      8 => PurchasesView(refresh: refresh),
+      9 => PlannerView(refresh: refresh),
+      10 => EventsView(refresh: refresh),
+      11 => ToolsView(refresh: refresh),
+      12 => ReportsView(refresh: refresh),
+      13 => ConfigView(refresh: refresh),
       _ => DesignView(refresh: refresh),
     };
+    final desktop = isDesktopMode(context);
     return Scaffold(
       key: _scaffoldKey,
       appBar: AppBar(
@@ -851,11 +956,17 @@ class _HomeState extends State<Home> {
         elevation: 0,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(views[idx],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           Text('${S(settings['sede'])} · ${S(settings['chef'])}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: muted)),
         ]),
         actions: [
+          modeToggle(context),
+          SizedBox(width: 4),
           IconButton(
               tooltip: 'Salir',
               onPressed: () => Navigator.pushReplacement(
@@ -869,10 +980,8 @@ class _HomeState extends State<Home> {
           DrawerHeader(
               decoration: BoxDecoration(color: bg),
               child: Row(children: [
-                ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.asset('assets/icon.png',
-                        width: 72, height: 72, fit: BoxFit.contain)),
+                autoLogo('assets/logo_circular.png', bg,
+                    width: 72, height: 72),
                 SizedBox(width: 12),
                 Expanded(
                     child: Column(
@@ -912,8 +1021,46 @@ class _HomeState extends State<Home> {
             ),
         ]),
       ),
-      body: body,
-      bottomNavigationBar: NavigationBar(
+      body: desktop
+          ? Column(children: [
+              // Escritorio: menú pill arriba, vista ancha en columnas.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.fromLTRB(16, 2, 16, 10),
+                child: Row(children: [
+                  for (var i = 0; i < views.length; i++)
+                    Padding(
+                      padding: EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        avatar: Icon(viewIcons[i],
+                            size: 17,
+                            color: idx == i ? onAccent : iconSoft),
+                        label: Text(views[i]),
+                        selected: idx == i,
+                        onSelected: (_) => setState(() => idx = i),
+                        selectedColor: accent,
+                        backgroundColor: cardC,
+                        labelStyle: TextStyle(
+                            color: idx == i ? onAccent : ink, fontSize: 13),
+                        side: BorderSide(color: borderC),
+                        showCheckmark: false,
+                      ),
+                    ),
+                ]),
+              ),
+              Expanded(
+                  child: Center(
+                      child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: 1180),
+                          child: body))),
+            ])
+          // Cel: columna tipo teléfono centrada, una columna.
+          : Center(
+              child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 430), child: body)),
+      bottomNavigationBar: desktop
+          ? null
+          : NavigationBar(
         selectedIndex:
             _mainViews.contains(idx) ? _mainViews.indexOf(idx) : 4,
         onDestinationSelected: (i) {
@@ -944,8 +1091,8 @@ class _HomeState extends State<Home> {
               icon: Icon(Icons.apps_outlined),
               selectedIcon: Icon(Icons.apps),
               label: 'Más'),
-        ],
-      ),
+            ],
+            ),
     );
   }
 }
@@ -1104,7 +1251,8 @@ class DashboardView extends StatelessWidget {
       SizedBox(height: 10),
       Wrap(spacing: 8, children: [
         for (final (label, i) in [
-          ('Recetas', 3), ('Insumos', 5), ('Eventos', 9), ('Herramientas', 10)
+          ('Recetas', 3), ('Buscar en web', 4), ('Insumos', 6),
+          ('Eventos', 10), ('Herramientas', 11)
         ])
           OutlinedButton(onPressed: () => go(i), child: Text(label)),
       ]),
@@ -1645,6 +1793,393 @@ Widget photoSection(BuildContext ctx, String key, VoidCallback refresh) {
   ]));
 }
 
+// ===== Buscar en web: receta pegada, guardada permanente =====
+// Las recetas web viven en su propia clave de shared_preferences
+// (gastro_web_recipes_v1): sobreviven al cerrar la app y no tocan
+// las 98 recetas / 187 subrecetas / 1,278 insumos / 20 fichas.
+final webRecipesKey = 'gastro_web_recipes_v1';
+List<Map<String, dynamic>> webRecipes = [];
+
+void loadWebRecipes() {
+  final raw = prefs.getString(webRecipesKey);
+  if (raw == null) return;
+  try {
+    webRecipes = (jsonDecode(raw) as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  } catch (_) {
+    webRecipes = [];
+  }
+}
+
+Future<void> saveWebRecipes() async =>
+    prefs.setString(webRecipesKey, jsonEncode(webRecipes));
+
+String nextWebCode() {
+  var maxN = 0;
+  for (final r in webRecipes) {
+    final n = int.tryParse(S(r['code']).replaceAll('WEB-', '')) ?? 0;
+    if (n > maxN) maxN = n;
+  }
+  return 'WEB-${(maxN + 1).toString().padLeft(2, '0')}';
+}
+
+double? parseQtyToken(String t) {
+  final v = t.trim().replaceAll(',', '.');
+  const fracs = {'½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3};
+  if (fracs.containsKey(v)) return fracs[v];
+  if (v.contains('/')) {
+    final parts = v.split('/');
+    if (parts.length == 2) {
+      final a = double.tryParse(parts[0]);
+      final b = double.tryParse(parts[1]);
+      if (a != null && b != null && b != 0) return a / b;
+    }
+    return null;
+  }
+  return double.tryParse(v);
+}
+
+String fmtQty(double q) {
+  final r = (q * 100).round() / 100;
+  return r % 1 == 0 ? '${r.round()}' : '$r';
+}
+
+/// Lee un renglón pegado: «200 g queso mascarpone», «3 pza huevo»,
+/// «1/2 taza azúcar», «Harina — 200 g», «cacao» (sin cantidad).
+/// La cantidad se ajusta a 1 persona dividiendo entre [servings].
+Map<String, dynamic> parseWebIngredient(String line, double servings) {
+  var text = line.trim().replaceFirst(RegExp(r'^[-•*·]\s*'), '');
+  const units = [
+    'cucharadas', 'cucharada', 'cucharaditas', 'cucharadita', 'cdas', 'cda',
+    'cdtas', 'cdta', 'tazas', 'taza', 'kg', 'kilos', 'kilo', 'grs', 'gr',
+    'g', 'ml', 'litros', 'litro', 'l', 'pzas', 'pza', 'piezas', 'pieza',
+    'dientes', 'diente', 'hojas', 'hoja', 'ramas', 'rama', 'latas', 'lata',
+    'paquetes', 'paquete', 'sobres', 'sobre', 'pizcas', 'pizca', 'unidades',
+    'unidad', 'rebanadas', 'rebanada',
+  ];
+  // Formato «Nombre — 200 g» / «Nombre: 200 g»
+  final tail = RegExp(
+          r'^(.+?)\s*[—–:\-]\s*(\d+(?:[.,]\d+)?|\d+/\d+|[½¼¾⅓⅔])\s*([a-zA-Záéíóúñ]+)?\.?$')
+      .firstMatch(text);
+  if (tail != null &&
+      parseQtyToken(tail.group(2)!) != null &&
+      !RegExp(r'^\d').hasMatch(text)) {
+    final qty = parseQtyToken(tail.group(2)!)! / servings;
+    return {
+      'name': tail.group(1)!.trim(),
+      'qty': qty,
+      'unit': (tail.group(3) ?? '').trim(),
+      'raw': line.trim(),
+    };
+  }
+  // Formato «200 g queso» / «1 1/2 taza azúcar» / «3 huevos»
+  final head = RegExp(
+          r'^(\d+/\d+|\d+(?:[.,]\d+)?(?:\s+\d+/\d+)?|[½¼¾⅓⅔])\s*(.*)$')
+      .firstMatch(text);
+  if (head != null) {
+    var qty = 0.0;
+    for (final tok in head.group(1)!.split(RegExp(r'\s+'))) {
+      qty += parseQtyToken(tok) ?? 0;
+    }
+    var rest = head.group(2)!.trim();
+    var unit = '';
+    final firstWord = rest.split(RegExp(r'\s+')).first.toLowerCase();
+    if (units.contains(firstWord)) {
+      unit = firstWord;
+      rest = rest.substring(firstWord.length).trim();
+      rest = rest.replaceFirst(RegExp(r'^de\s+', caseSensitive: false), '');
+    }
+    if (rest.isNotEmpty) {
+      return {
+        'name': rest,
+        'qty': qty / servings,
+        'unit': unit,
+        'raw': line.trim(),
+      };
+    }
+  }
+  return {'name': text, 'qty': 0, 'unit': '', 'raw': line.trim()};
+}
+
+class WebSearchView extends StatefulWidget {
+  final VoidCallback refresh;
+  final bool embedded;
+  WebSearchView({super.key, required this.refresh, this.embedded = true});
+  @override
+  State<WebSearchView> createState() => _WebSearchViewState();
+}
+
+class _WebSearchViewState extends State<WebSearchView> {
+  final dish = TextEditingController();
+  final name = TextEditingController();
+  final source = TextEditingController();
+  final servings = TextEditingController(text: '1');
+  final ingredients = TextEditingController();
+  final procedure = TextEditingController();
+
+  @override
+  void dispose() {
+    for (final c in [dish, name, source, servings, ingredients, procedure]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> openSearch(String site) async {
+    final q = dish.text.trim().isEmpty
+        ? 'receta'
+        : '${dish.text.trim()} receta';
+    final enc = Uri.encodeQueryComponent(q);
+    final url = switch (site) {
+      'Kiwilimón' => 'https://www.kiwilimon.com/buscar/$enc',
+      'RecetasGratis' => 'https://www.recetasgratis.net/busqueda?q=$enc',
+      'Directo al Paladar' =>
+        'https://www.directoalpaladar.com/buscar?q=$enc',
+      'YouTube' => 'https://www.youtube.com/results?search_query=$enc',
+      _ => 'https://www.google.com/search?q=$enc',
+    };
+    final uri = Uri.parse(url);
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok && mounted) {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (mounted) snack(context, 'Link de búsqueda copiado: $url');
+    }
+  }
+
+  Future<void> addRecipe() async {
+    final recipeName =
+        name.text.trim().isEmpty ? dish.text.trim() : name.text.trim();
+    final lines = ingredients.text
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (recipeName.isEmpty || lines.isEmpty) {
+      snack(context, 'Escribe el nombre y pega los ingredientes.');
+      return;
+    }
+    final serv = double.tryParse(servings.text.replaceAll(',', '.')) ?? 1;
+    final safeServ = serv <= 0 ? 1.0 : serv;
+    final recipe = <String, dynamic>{
+      'code': nextWebCode(),
+      'name': recipeName,
+      'source': source.text.trim(),
+      'servingsOriginal': safeServ,
+      'servings': 1,
+      'ingredients': [for (final l in lines) parseWebIngredient(l, safeServ)],
+      'procedure': procedure.text.trim(),
+      'cost': 0,
+      'costPending': true,
+      'createdAt': DateTime.now().toIso8601String(),
+    };
+    webRecipes.add(recipe);
+    await saveWebRecipes();
+    widget.refresh();
+    if (!mounted) return;
+    setState(() {
+      name.clear();
+      source.clear();
+      ingredients.clear();
+      procedure.clear();
+      servings.text = '1';
+    });
+    snack(context,
+        '${recipe['code']} guardada para 1 persona · costo pendiente');
+    Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                WebRecipeDetail(recipe: recipe, refresh: widget.refresh)));
+  }
+
+  Widget field(TextEditingController c, String label,
+          {int lines = 1, String? hint, TextInputType? keyboard}) =>
+      Padding(
+        padding: EdgeInsets.only(bottom: 10),
+        child: TextField(
+          controller: c,
+          maxLines: lines,
+          keyboardType: keyboard,
+          decoration: InputDecoration(labelText: label, hintText: hint),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final content = page([
+      section('Buscar en web',
+          'Busca el platillo, pega la receta y queda guardada en este teléfono aunque cierres la app'),
+      card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        field(dish, 'Platillo a buscar', hint: 'Ej. tiramisú clásico'),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final site in [
+            'Google',
+            'Kiwilimón',
+            'RecetasGratis',
+            'Directo al Paladar',
+            'YouTube'
+          ])
+            OutlinedButton.icon(
+                onPressed: () => openSearch(site),
+                icon: Icon(Icons.open_in_new_outlined, size: 17),
+                label: Text(site)),
+        ]),
+      ])),
+      section('Pegar la receta encontrada',
+          'Cantidades ajustadas a 1 persona · costo pendiente, sin inventar precios'),
+      card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        field(name, 'Nombre de la receta'),
+        field(source, 'Fuente (link o sitio)'),
+        field(servings, 'Porciones de la receta original',
+            keyboard: TextInputType.number),
+        field(ingredients, 'Ingredientes (uno por renglón)',
+            lines: 7, hint: '200 g queso mascarpone\n3 pza huevo\n100 g azúcar'),
+        field(procedure, 'Procedimiento', lines: 5),
+        FilledButton.icon(
+            style: FilledButton.styleFrom(
+                backgroundColor: accent, foregroundColor: onAccent),
+            onPressed: addRecipe,
+            icon: Icon(Icons.bookmark_add_outlined),
+            label: Text('Agregar ficha y guardar')),
+      ])),
+      section('Recetas web guardadas',
+          '${webRecipes.length} guardadas en este teléfono · 1 persona · costo pendiente'),
+      if (webRecipes.isEmpty)
+        card(Text('Todavía no agregas recetas de web.',
+            style: TextStyle(color: muted))),
+      for (final r in webRecipes.reversed)
+        card(ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                  color: softFill, borderRadius: BorderRadius.circular(14)),
+              child: Icon(Icons.travel_explore_outlined, color: iconSoft)),
+          title: Text(S(r['name']),
+              style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(
+              '${S(r['code'])} · 1 persona · ${(r['ingredients'] as List).length} ingredientes · costo pendiente',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis),
+          trailing: IconButton(
+              icon: Icon(Icons.delete_outline),
+              tooltip: 'Eliminar receta guardada',
+              onPressed: () async {
+                webRecipes.remove(r);
+                await saveWebRecipes();
+                widget.refresh();
+                if (mounted) setState(() {});
+              }),
+          onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) =>
+                      WebRecipeDetail(recipe: r, refresh: widget.refresh))),
+        )),
+    ]);
+    if (widget.embedded) return content;
+    return Scaffold(
+        appBar: AppBar(
+            backgroundColor: bg, elevation: 0, title: Text('Buscar en web')),
+        body: content);
+  }
+}
+
+class WebRecipeDetail extends StatelessWidget {
+  final Map<String, dynamic> recipe;
+  final VoidCallback refresh;
+  WebRecipeDetail({super.key, required this.recipe, required this.refresh});
+  @override
+  Widget build(BuildContext context) {
+    final ings = (recipe['ingredients'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    return Scaffold(
+      appBar: AppBar(
+          backgroundColor: bg,
+          elevation: 0,
+          title: Text(S(recipe['code']))),
+      body: page([
+        section(S(recipe['name']),
+            '${S(recipe['code'])} · 1 persona · receta de web guardada'),
+        if (S(recipe['source']).isNotEmpty)
+          card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Fuente', style: TextStyle(fontWeight: FontWeight.w800)),
+            SelectableText(S(recipe['source']),
+                style: TextStyle(color: muted, fontSize: 13)),
+            if (N(recipe['servingsOriginal']) != 1)
+              Text(
+                  'Receta original para ${fmtQty(N(recipe['servingsOriginal']))} porciones; cantidades ajustadas a 1 persona.',
+                  style: TextStyle(color: muted, fontSize: 13)),
+          ])),
+        section('Escandallo', '${ings.length} ingredientes · costo pendiente'),
+        for (final e in ings)
+          card(ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(S(e['name'])),
+            subtitle: Text(N(e['qty']) > 0
+                ? '${fmtQty(N(e['qty']))} ${S(e['unit'])} · 1 persona'
+                : 'Sin cantidad · pendiente'),
+            trailing: badge('Costo pendiente'),
+          )),
+        if (S(recipe['procedure']).isNotEmpty) ...[
+          section('Procedimiento'),
+          card(Text(S(recipe['procedure']))),
+        ],
+        card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Costo: pendiente de costear con tu catálogo',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            badge('Mano de obra: \$0 pendiente'),
+            badge('Overhead: \$0 pendiente'),
+            badge('Costos fijos: \$0 pendiente'),
+            badge('Vida útil: pendiente'),
+            badge('PVP: \$0 pendiente', dark: true),
+          ]),
+        ])),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: accent, foregroundColor: onAccent),
+              onPressed: () {
+                for (final e in ings) {
+                  (D['_shopping'] as List).add({
+                    'name': S(e['name']),
+                    'qty': N(e['qty']) > 0
+                        ? '${fmtQty(N(e['qty']))} ${S(e['unit'])}'
+                        : 'sin cantidad',
+                    'done': false,
+                  });
+                }
+                refresh();
+                snack(context,
+                    'Ingredientes agregados a lista de compras en Herramientas');
+              },
+              icon: Icon(Icons.shopping_cart_outlined),
+              label: Text('Usar receta · a compras')),
+          OutlinedButton.icon(
+              onPressed: () async {
+                webRecipes.remove(recipe);
+                await saveWebRecipes();
+                refresh();
+                if (context.mounted) Navigator.pop(context);
+              },
+              icon: Icon(Icons.delete_outline),
+              label: Text('Eliminar guardada')),
+        ]),
+      ]),
+    );
+  }
+}
+
 class RecipesView extends StatefulWidget {
   final VoidCallback refresh;
   RecipesView({super.key, required this.refresh});
@@ -1711,7 +2246,41 @@ class _RecipesViewState extends State<RecipesView> {
                           builder: (_) => FichasPage(refresh: widget.refresh))),
                   icon: Icon(Icons.description_outlined),
                   label: Text('Fichas GO DELI (${L('fichas').length})')),
+              OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => WebSearchView(
+                              refresh: widget.refresh, embedded: false))),
+                  icon: Icon(Icons.travel_explore_outlined),
+                  label: Text('Buscar en web')),
             ]),
+            if (webRecipes.isNotEmpty) ...[
+              SizedBox(height: 6),
+              section('Recetas web guardadas',
+                  '${webRecipes.length} en este teléfono · 1 persona · costo pendiente'),
+              for (final r in webRecipes.reversed)
+                card(ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                          color: softFill,
+                          borderRadius: BorderRadius.circular(14)),
+                      child: Icon(Icons.travel_explore_outlined,
+                          color: iconSoft)),
+                  title: Text(S(r['name']),
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                      '${S(r['code'])} · 1 persona · costo pendiente'),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => WebRecipeDetail(
+                              recipe: r, refresh: widget.refresh))),
+                )),
+            ],
             SizedBox(height: 10),
           ]);
         }
@@ -2652,10 +3221,8 @@ class ConfigView extends StatelessWidget {
       card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.asset('assets/icon.png',
-                    width: 64, height: 64, fit: BoxFit.contain)),
+            leading: autoLogo('assets/logo_circular.png', cardC,
+                width: 64, height: 64),
             title: Text('gastro · Recipes cuisine book',
                 style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${S(s['sede'])} · ${S(s['chef'])} · ${S(s['chef_role'])}')),
@@ -2856,16 +3423,22 @@ class _DesignViewState extends State<DesignView> {
         decoration: BoxDecoration(
             color: matteGray, borderRadius: BorderRadius.circular(22)),
         child: Column(children: [
-          Image.asset('assets/logo_circular.png',
-              width: 260, height: 260, fit: BoxFit.contain),
+          autoLogo('assets/logo_circular.png', matteGray,
+              width: 260, height: 260),
           SizedBox(height: 10),
-          Text('Logo sin fondo · sobre inicio',
-              style: TextStyle(color: graphite, fontWeight: FontWeight.w700)),
+          Text(
+              isLightBg(matteGray)
+                  ? 'Logo sin fondo · negro en automático sobre fondo claro'
+                  : 'Logo sin fondo · blanco en automático sobre fondo oscuro',
+              style: TextStyle(
+                  color: isLightBg(matteGray)
+                      ? Color(0xFF333333)
+                      : Color(0xFFD6D6D6),
+                  fontWeight: FontWeight.w700)),
         ]),
       ),
       card(Row(children: [
-        Image.asset('assets/logo_circular.png',
-            width: 84, height: 84, fit: BoxFit.contain),
+        autoLogo('assets/logo_circular.png', cardC, width: 84, height: 84),
         SizedBox(width: 14),
         Expanded(
             child: Column(
@@ -2873,8 +3446,8 @@ class _DesignViewState extends State<DesignView> {
                 children: [
               Text('GASTRO · CHRISTIAN LINARES',
                   style: TextStyle(fontWeight: FontWeight.w800)),
-              Text('199 · CREATIVA — logo transparente, se adapta al fondo '
-                  'de cada pantalla.',
+              Text('199 · CREATIVA — logo transparente: negro en automático '
+                  'si el fondo es claro, blanco si es oscuro.',
                   style: TextStyle(color: muted, fontSize: 13)),
             ])),
       ])),

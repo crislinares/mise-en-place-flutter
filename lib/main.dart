@@ -8,28 +8,116 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const bg = Color(0xFFF8F8F5);
-// Gris mate de la paleta gastro para inicio/login.
-const matteGray = Color(0xFFC4C4C4);
-const graphite = Color(0xFF4A4A44);
-const borderC = Color(0xFFE8E8E1);
-const ink = Color(0xFF23231F);
-const muted = Color(0xFF8B8B83);
-// Iconos elegantes en tono claro moderno.
-const iconSoft = Color(0xFF9A9A91);
-const softFill = Color(0xFFF0F0EA);
-const chartColors = [
+// ===== Paleta de colores de la app (módulo Diseño) =====
+// Variables vivas: al cambiarlas y notificar, toda la app se repinta.
+Color bg = Color(0xFFF8F8F5); // fondo
+Color cardC = Colors.white; // tarjetas / superficies
+Color borderC = Color(0xFFE8E8E1); // bordes
+Color ink = Color(0xFF23231F); // texto principal
+Color muted = Color(0xFF8B8B83); // texto secundario
+Color accent = Color(0xFF23231F); // botones / selecciones
+Color matteGray = Color(0xFFC4C4C4); // inicio / login
+Color graphite = Color(0xFF4A4A44);
+Color iconSoft = Color(0xFF9A9A91); // iconos
+Color softFill = Color(0xFFF0F0EA); // rellenos suaves
+List<Color> chartColors = [
   Color(0xFF2E2E2A),
   Color(0xFF7C7C73),
   Color(0xFFB7B7AC),
   Color(0xFFD9D9D0),
   Color(0xFF55554E),
 ];
-const red = Color(0xFFE63A3A);
+final red = Color(0xFFE63A3A);
+
+/// Texto legible sobre el acento (blanco o negro según contraste).
+Color get onAccent =>
+    accent.computeLuminance() > 0.45 ? Color(0xFF141412) : Colors.white;
+bool get isDarkPalette => bg.computeLuminance() < 0.25;
+
+final paletteNotifier = ValueNotifier<int>(0);
+final paletteKey = 'gastro_palette_v1';
+String paletteName = 'Claro moderno';
+
+class PalettePreset {
+  final String name;
+  final Map<String, int> colors;
+  PalettePreset(this.name, this.colors);
+}
+
+final palettePresets = [
+  PalettePreset('Gris mate', {
+    'bg': 0xFFF2F2F2, 'card': 0xFFFFFFFF, 'border': 0xFFC4C4C4,
+    'ink': 0xFF0F0F0F, 'muted': 0xFF333333, 'accent': 0xFF333333,
+    'login': 0xFFC4C4C4, 'icon': 0xFF717171, 'soft': 0xFFE7E7E7,
+  }),
+  PalettePreset('Claro moderno', {
+    'bg': 0xFFF8F8F5, 'card': 0xFFFFFFFF, 'border': 0xFFE8E8E1,
+    'ink': 0xFF23231F, 'muted': 0xFF8B8B83, 'accent': 0xFF23231F,
+    'login': 0xFFC4C4C4, 'icon': 0xFF9A9A91, 'soft': 0xFFF0F0EA,
+  }),
+  PalettePreset('Oscuro', {
+    'bg': 0xFF111110, 'card': 0xFF1E1E1C, 'border': 0xFF33332F,
+    'ink': 0xFFF2F2ED, 'muted': 0xFFA9A9A0, 'accent': 0xFFF2F2ED,
+    'login': 0xFF23231F, 'icon': 0xFF9A9A91, 'soft': 0xFF2A2A27,
+  }),
+];
+
+Map<String, int> currentPaletteMap() => {
+      'bg': bg.toARGB32(), 'card': cardC.toARGB32(),
+      'border': borderC.toARGB32(), 'ink': ink.toARGB32(),
+      'muted': muted.toARGB32(), 'accent': accent.toARGB32(),
+      'login': matteGray.toARGB32(), 'icon': iconSoft.toARGB32(),
+      'soft': softFill.toARGB32(),
+    };
+
+void applyPaletteMap(Map<String, dynamic> m, {bool notify = true}) {
+  Color c(String k, Color fallback) =>
+      m[k] is num ? Color((m[k] as num).toInt()) : fallback;
+  bg = c('bg', bg);
+  cardC = c('card', cardC);
+  borderC = c('border', borderC);
+  ink = c('ink', ink);
+  muted = c('muted', muted);
+  accent = c('accent', accent);
+  matteGray = c('login', matteGray);
+  iconSoft = c('icon', iconSoft);
+  softFill = c('soft', softFill);
+  graphite = muted;
+  chartColors = [accent, muted, borderC, softFill, iconSoft];
+  if (notify) paletteNotifier.value++;
+}
+
+Future<void> savePalette() async {
+  await prefs.setString(
+      paletteKey,
+      jsonEncode({'name': paletteName, 'colors': currentPaletteMap()}));
+}
+
+void loadPalette() {
+  final raw = prefs.getString(paletteKey);
+  if (raw == null) return;
+  try {
+    final m = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    paletteName = '${m['name'] ?? 'Personalizado'}';
+    applyPaletteMap(Map<String, dynamic>.from(m['colors'] as Map),
+        notify: false);
+  } catch (_) {
+    // Paleta guardada dañada: se queda la de fábrica, sin inventar.
+  }
+}
+
+String hexOf(Color c) =>
+    '#${c.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+Color? parseHex(String t) {
+  final h = t.trim().replaceAll('#', '');
+  if (h.length != 6) return null;
+  final v = int.tryParse(h, radix: 16);
+  return v == null ? null : Color(0xFF000000 | v);
+}
 
 Map<String, dynamic> D = {};
 late SharedPreferences prefs;
-const stateKey = 'mise_state_v11';
+final stateKey = 'mise_state_v11';
 
 List<dynamic> L(String k) => (D[k] as List?) ?? [];
 Map<String, dynamic> M(dynamic v) => Map<String, dynamic>.from(v as Map);
@@ -50,7 +138,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Estilo nativo Android: barra de estado transparente, iconos oscuros,
   // contenido de borde a borde (edge-to-edge).
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
     statusBarBrightness: Brightness.light,
@@ -67,29 +155,32 @@ Future<void> main() async {
         jsonDecode(await rootBundle.loadString('assets/data.json')) as Map);
   }
   ensureDefaults();
-  runApp(const App());
+  loadPalette();
+  runApp(App());
 }
 
 class App extends StatelessWidget {
-  const App({super.key});
+  App({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: paletteNotifier,
+        builder: (context, _, __) => MaterialApp(
         title: 'gastro',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           // Material 3 nativo Android, tipografía del sistema (Roboto).
           useMaterial3: true,
-          brightness: Brightness.light,
+          brightness: isDarkPalette ? Brightness.dark : Brightness.light,
           scaffoldBackgroundColor: bg,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: ink,
-            brightness: Brightness.light,
-            primary: ink,
-            onPrimary: Colors.white,
-            surface: Colors.white,
+            seedColor: accent,
+            brightness: isDarkPalette ? Brightness.dark : Brightness.light,
+            primary: accent,
+            onPrimary: onAccent,
+            surface: cardC,
             onSurface: ink,
           ),
-          appBarTheme: const AppBarTheme(
+          appBarTheme: AppBarTheme(
             backgroundColor: bg,
             foregroundColor: ink,
             elevation: 0,
@@ -97,47 +188,49 @@ class App extends StatelessWidget {
             centerTitle: false,
             systemOverlayStyle: SystemUiOverlayStyle(
               statusBarColor: Colors.transparent,
-              statusBarIconBrightness: Brightness.dark,
-              statusBarBrightness: Brightness.light,
+              statusBarIconBrightness:
+                  isDarkPalette ? Brightness.light : Brightness.dark,
+              statusBarBrightness:
+                  isDarkPalette ? Brightness.dark : Brightness.light,
             ),
           ),
           chipTheme: ChipThemeData(
-            backgroundColor: Colors.white,
-            selectedColor: ink,
-            checkmarkColor: Colors.white,
-            side: const BorderSide(color: borderC),
+            backgroundColor: cardC,
+            selectedColor: accent,
+            checkmarkColor: onAccent,
+            side: BorderSide(color: borderC),
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999)),
           ),
           filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
-              backgroundColor: ink,
-              foregroundColor: Colors.white,
+              backgroundColor: accent,
+              foregroundColor: onAccent,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999)),
               padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             ),
           ),
           outlinedButtonTheme: OutlinedButtonThemeData(
             style: OutlinedButton.styleFrom(
               foregroundColor: ink,
-              side: const BorderSide(color: borderC),
-              backgroundColor: Colors.white,
+              side: BorderSide(color: borderC),
+              backgroundColor: cardC,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999)),
               padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             ),
           ),
           textButtonTheme: TextButtonThemeData(
             style: TextButton.styleFrom(foregroundColor: ink),
           ),
           navigationBarTheme: NavigationBarThemeData(
-            backgroundColor: Colors.white,
+            backgroundColor: cardC,
             elevation: 0,
             height: 72,
-            indicatorColor: const Color(0xFFECECE5),
+            indicatorColor: softFill,
             labelTextStyle: WidgetStateProperty.resolveWith(
               (states) => TextStyle(
                 fontSize: 12,
@@ -154,49 +247,50 @@ class App extends StatelessWidget {
               ),
             ),
           ),
-          drawerTheme: const DrawerThemeData(
-            backgroundColor: Colors.white,
+          drawerTheme: DrawerThemeData(
+            backgroundColor: cardC,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
             ),
           ),
-          iconTheme: const IconThemeData(color: iconSoft, size: 22),
-          listTileTheme: const ListTileThemeData(
+          iconTheme: IconThemeData(color: iconSoft, size: 22),
+          listTileTheme: ListTileThemeData(
             iconColor: iconSoft,
             textColor: ink,
           ),
           snackBarTheme: SnackBarThemeData(
-            backgroundColor: ink,
-            contentTextStyle: const TextStyle(color: Colors.white),
+            backgroundColor: accent,
+            contentTextStyle: TextStyle(color: onAccent),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14)),
           ),
           progressIndicatorTheme:
-              const ProgressIndicatorThemeData(color: ink),
-          dividerTheme: const DividerThemeData(color: borderC, thickness: 1),
+              ProgressIndicatorThemeData(color: accent),
+          dividerTheme: DividerThemeData(color: borderC, thickness: 1),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
-            fillColor: Colors.white,
+            fillColor: cardC,
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: borderC)),
+                borderSide: BorderSide(color: borderC)),
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: borderC)),
+                borderSide: BorderSide(color: borderC)),
             focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: ink, width: 1.5)),
+                borderSide: BorderSide(color: accent, width: 1.5)),
           ),
         ),
-        home: const Splash(),
+        home: Splash(),
+        ),
       );
 }
 
 /// Splash nativo gastro: logo, nombre y carga breve antes del login.
 class Splash extends StatefulWidget {
-  const Splash({super.key});
+  Splash({super.key});
   @override
   State<Splash> createState() => _SplashState();
 }
@@ -206,10 +300,10 @@ class _SplashState extends State<Splash> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1100), () {
+    _timer = Timer(Duration(milliseconds: 1100), () {
       if (!mounted) return;
       Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => const Login()));
+          context, MaterialPageRoute(builder: (_) => Login()));
     });
   }
 
@@ -225,7 +319,7 @@ class _SplashState extends State<Splash> {
         body: SafeArea(
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 32),
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 32),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 // Logo recortado y transparente, grande sobre el gris mate.
                 Image.asset('assets/logo.png',
@@ -233,17 +327,17 @@ class _SplashState extends State<Splash> {
                         .clamp(320.0, 560.0)
                         .toDouble(),
                     fit: BoxFit.contain),
-                const SizedBox(height: 18),
-                const Text('gastro',
+                SizedBox(height: 18),
+                Text('gastro',
                     style: TextStyle(
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.5)),
-                const SizedBox(height: 4),
-                const Text('Recipes cuisine book',
+                SizedBox(height: 4),
+                Text('Recipes cuisine book',
                     style: TextStyle(color: graphite, fontSize: 14)),
-                const SizedBox(height: 32),
-                const SizedBox(
+                SizedBox(height: 32),
+                SizedBox(
                     width: 28,
                     height: 28,
                     child: CircularProgressIndicator(strokeWidth: 3)),
@@ -255,7 +349,7 @@ class _SplashState extends State<Splash> {
 }
 
 class Login extends StatefulWidget {
-  const Login({super.key});
+  Login({super.key});
   @override
   State<Login> createState() => _LoginState();
 }
@@ -266,7 +360,7 @@ class _LoginState extends State<Login> {
   void enter() {
     if (c.text.trim() == '1991') {
       Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => const Home()));
+          context, MaterialPageRoute(builder: (_) => Home()));
     } else {
       setState(() => err = 'Contraseña incorrecta. Toca 1991 para entrar.');
     }
@@ -277,52 +371,52 @@ class _LoginState extends State<Login> {
         backgroundColor: matteGray,
         body: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: BoxConstraints(maxWidth: 480),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 // Logo recortado y transparente, grande sobre el gris mate.
                 Image.asset('assets/logo.png',
                     width: double.infinity, fit: BoxFit.contain),
-                const SizedBox(height: 28),
-                const Text('¡Hola, bienvenido de nuevo!',
+                SizedBox(height: 28),
+                Text('¡Hola, bienvenido de nuevo!',
                     textAlign: TextAlign.center,
                     style:
                         TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                const Text('Ingresa tu contraseña para continuar.',
+                SizedBox(height: 8),
+                Text('Ingresa tu contraseña para continuar.',
                     style: TextStyle(color: graphite)),
-                const SizedBox(height: 22),
+                SizedBox(height: 22),
                 TextField(
                   controller: c,
                   obscureText: true,
                   keyboardType: TextInputType.number,
                   onSubmitted: (_) => enter(),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                       labelText: 'Contraseña',
                       prefixIcon: Icon(Icons.lock_outline)),
                 ),
                 if (err.isNotEmpty)
                   Padding(
-                      padding: const EdgeInsets.only(top: 10),
+                      padding: EdgeInsets.only(top: 10),
                       child: Text(err,
-                          style: const TextStyle(color: red, fontSize: 13))),
-                const SizedBox(height: 14),
+                          style: TextStyle(color: red, fontSize: 13))),
+                SizedBox(height: 14),
                 SizedBox(
                     width: double.infinity,
                     child: FilledButton(
                         style: FilledButton.styleFrom(
-                            backgroundColor: ink,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            backgroundColor: accent,
+                            foregroundColor: onAccent,
+                            padding: EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(999))),
                         onPressed: enter,
-                        child: const Text('Entrar'))),
-                const SizedBox(height: 12),
+                        child: Text('Entrar'))),
+                SizedBox(height: 12),
                 OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
+                        backgroundColor: cardC,
                         foregroundColor: ink,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(999))),
@@ -330,9 +424,9 @@ class _LoginState extends State<Login> {
                       c.text = '1991';
                       enter();
                     },
-                    child: const Text('1991')),
-                const SizedBox(height: 28),
-                const Text('gastro · Recipes cuisine book',
+                    child: Text('1991')),
+                SizedBox(height: 28),
+                Text('gastro · Recipes cuisine book',
                     style: TextStyle(color: graphite, fontSize: 12)),
               ]),
             ),
@@ -342,13 +436,13 @@ class _LoginState extends State<Login> {
 }
 
 Widget card(Widget child, {EdgeInsets? p}) => Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: p ?? const EdgeInsets.all(16),
+      margin: EdgeInsets.only(bottom: 12),
+      padding: p ?? EdgeInsets.all(16),
       decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardC,
           border: Border.all(color: borderC),
           borderRadius: BorderRadius.circular(22),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
                 color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, 3))
           ]),
@@ -356,24 +450,24 @@ Widget card(Widget child, {EdgeInsets? p}) => Container(
     );
 
 Widget badge(String t, {bool dark = false}) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-          color: dark ? ink : const Color(0xFFF0F0EB),
+          color: dark ? accent : softFill,
           borderRadius: BorderRadius.circular(999)),
       child: Text(t,
           style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: dark ? Colors.white : ink)),
+              color: dark ? onAccent : ink)),
     );
 
 Widget section(String t, [String? sub]) => Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 10),
+      padding: EdgeInsets.only(top: 8, bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(t,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
         if (sub != null)
-          Text(sub, style: const TextStyle(color: muted, fontSize: 13)),
+          Text(sub, style: TextStyle(color: muted, fontSize: 13)),
       ]),
     );
 
@@ -383,29 +477,29 @@ Widget chips(List<String> opts, String sel, ValueChanged<String> on) =>
       child: Row(
           children: opts
               .map((o) => Padding(
-                    padding: const EdgeInsets.only(right: 8, bottom: 10),
+                    padding: EdgeInsets.only(right: 8, bottom: 10),
                     child: ChoiceChip(
                       label: Text(o),
                       selected: sel == o,
                       onSelected: (_) => on(o),
-                      selectedColor: ink,
-                      backgroundColor: Colors.white,
+                      selectedColor: accent,
+                      backgroundColor: cardC,
                       labelStyle: TextStyle(
-                          color: sel == o ? Colors.white : ink, fontSize: 13),
-                      side: const BorderSide(color: borderC),
+                          color: sel == o ? onAccent : ink, fontSize: 13),
+                      side: BorderSide(color: borderC),
                       showCheckmark: true,
-                      checkmarkColor: Colors.white,
+                      checkmarkColor: onAccent,
                     ),
                   ))
               .toList()),
     );
 
 Widget searchBox(String hint, ValueChanged<String> on) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: 12),
       child: TextField(
           onChanged: on,
           decoration:
-              InputDecoration(hintText: hint, prefixIcon: const Icon(Icons.search))),
+              InputDecoration(hintText: hint, prefixIcon: Icon(Icons.search))),
     );
 
 Widget bar(double pct) => ClipRRect(
@@ -413,15 +507,15 @@ Widget bar(double pct) => ClipRRect(
       child: LinearProgressIndicator(
           value: (pct / 100).clamp(0, 1).toDouble(),
           minHeight: 8,
-          backgroundColor: const Color(0xFFF0F0EB),
-          color: ink),
+          backgroundColor: softFill,
+          color: accent),
     );
 
 /// Gráfica de dona elegante (sin paquetes externos).
 class DonutPainter extends CustomPainter {
   final List<double> values;
   final List<Color> colors;
-  const DonutPainter(this.values, this.colors);
+  DonutPainter(this.values, this.colors);
   @override
   void paint(Canvas canvas, Size size) {
     final total = values.fold<double>(0, (a, b) => a + b);
@@ -447,25 +541,25 @@ Widget donutChart(String title, List<MapEntry<String, num>> rows,
     {String centerTop = '', String centerBottom = ''}) {
   final total = rows.fold<double>(0, (a, e) => a + e.value.toDouble());
   return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-    const SizedBox(height: 14),
+    Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+    SizedBox(height: 14),
     Row(children: [
       SizedBox(
         width: 132, height: 132,
         child: Stack(alignment: Alignment.center, children: [
           CustomPaint(
-              size: const Size(132, 132),
+              size: Size(132, 132),
               painter: DonutPainter(
                   rows.map((e) => e.value.toDouble()).toList(), chartColors)),
           Column(mainAxisSize: MainAxisSize.min, children: [
             Text(centerTop,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             Text(centerBottom,
-                style: const TextStyle(fontSize: 10, color: muted)),
+                style: TextStyle(fontSize: 10, color: muted)),
           ]),
         ]),
       ),
-      const SizedBox(width: 18),
+      SizedBox(width: 18),
       Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (var i = 0; i < rows.length; i++) ...[
@@ -475,18 +569,18 @@ Widget donutChart(String title, List<MapEntry<String, num>> rows,
                 decoration: BoxDecoration(
                     color: chartColors[i % chartColors.length],
                     borderRadius: BorderRadius.circular(3))),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Expanded(child: Text(rows[i].key,
-                style: const TextStyle(fontSize: 13),
+                style: TextStyle(fontSize: 13),
                 overflow: TextOverflow.ellipsis)),
             Text('${rows[i].value}',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
           ]),
           Padding(
-              padding: const EdgeInsets.only(left: 18, top: 2, bottom: 8),
+              padding: EdgeInsets.only(left: 18, top: 2, bottom: 8),
               child: Text(
                   total == 0 ? '0%' : '${(rows[i].value / total * 100).toStringAsFixed(1)}%',
-                  style: const TextStyle(fontSize: 11, color: muted))),
+                  style: TextStyle(fontSize: 11, color: muted))),
         ],
       ])),
     ]),
@@ -498,8 +592,8 @@ Widget verticalBars(String title, List<MapEntry<String, num>> rows,
     {String Function(num)? fmt}) {
   final maxV = rows.fold<double>(1, (a, e) => e.value > a ? e.value.toDouble() : a);
   return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-    const SizedBox(height: 16),
+    Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+    SizedBox(height: 16),
     SizedBox(
       height: 168,
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -507,12 +601,12 @@ Widget verticalBars(String title, List<MapEntry<String, num>> rows,
           Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
             Text(fmt != null ? fmt(rows[i].value) : '${rows[i].value}',
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
                 maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Container(
                 height: (108 * rows[i].value / maxV).clamp(4, 108).toDouble(),
-                margin: const EdgeInsets.symmetric(horizontal: 7),
+                margin: EdgeInsets.symmetric(horizontal: 7),
                 decoration: BoxDecoration(
                     gradient: LinearGradient(
                         begin: Alignment.topCenter,
@@ -522,10 +616,10 @@ Widget verticalBars(String title, List<MapEntry<String, num>> rows,
                           chartColors[i % chartColors.length],
                         ]),
                     borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(9)))),
-            const SizedBox(height: 8),
+                        BorderRadius.vertical(top: Radius.circular(9)))),
+            SizedBox(height: 8),
             Text(rows[i].key,
-                style: const TextStyle(fontSize: 10, color: muted),
+                style: TextStyle(fontSize: 10, color: muted),
                 maxLines: 2, textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis),
           ])),
@@ -540,20 +634,20 @@ Widget horizontalBars(String title, List<MapEntry<String, num>> rows,
   final shown = rows.take(take).toList();
   final maxV = shown.fold<double>(1, (a, e) => e.value > a ? e.value.toDouble() : a);
   return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-    const SizedBox(height: 14),
+    Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+    SizedBox(height: 14),
     if (shown.isEmpty)
-      const Text('Sin datos todavía.', style: TextStyle(color: muted)),
+      Text('Sin datos todavía.', style: TextStyle(color: muted)),
     for (var i = 0; i < shown.length; i++) ...[
       Row(children: [
         Expanded(child: Text(shown[i].key,
-            style: const TextStyle(fontSize: 13),
+            style: TextStyle(fontSize: 13),
             overflow: TextOverflow.ellipsis)),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         Text(fmt != null ? fmt(shown[i].value) : '${shown[i].value}',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
       ]),
-      const SizedBox(height: 5),
+      SizedBox(height: 5),
       ClipRRect(
           borderRadius: BorderRadius.circular(999),
           child: LinearProgressIndicator(
@@ -561,26 +655,26 @@ Widget horizontalBars(String title, List<MapEntry<String, num>> rows,
               minHeight: 9,
               backgroundColor: softFill,
               color: chartColors[i % chartColors.length])),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
     ],
   ]));
 }
 
 Widget blackDropdown(String value, List<String> opts, ValueChanged<String> on) =>
     Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: 12),
       decoration:
-          BoxDecoration(color: ink, borderRadius: BorderRadius.circular(999)),
+          BoxDecoration(color: accent, borderRadius: BorderRadius.circular(999)),
       child: DropdownButton<String>(
         value: opts.contains(value) ? value : opts.first,
-        dropdownColor: ink,
-        underline: const SizedBox(),
-        iconEnabledColor: Colors.white,
-        style: const TextStyle(color: Colors.white, fontSize: 13),
+        dropdownColor: accent,
+        underline: SizedBox(),
+        iconEnabledColor: onAccent,
+        style: TextStyle(color: onAccent, fontSize: 13),
         items: opts
             .map((o) => DropdownMenuItem(
                 value: o,
-                child: Text(o, style: const TextStyle(color: Colors.white))))
+                child: Text(o, style: TextStyle(color: onAccent))))
             .toList(),
         onChanged: (v) {
           if (v != null) on(v);
@@ -602,7 +696,7 @@ Future<Map<String, String>?> formDialog(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
         for (final f in fields)
           Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: EdgeInsets.only(bottom: 10),
               child: TextField(
                   controller: ctrls[f],
                   decoration: InputDecoration(labelText: f)))
@@ -610,11 +704,11 @@ Future<Map<String, String>?> formDialog(
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar')),
+            child: Text('Cancelar')),
         FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: ink),
+            style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Guardar')),
+            child: Text('Guardar')),
       ],
     ),
   );
@@ -637,15 +731,15 @@ Future<void> textDialog(BuildContext ctx, String title, String text) =>
                       Clipboard.setData(ClipboardData(text: text));
                       snack(ctx, 'Copiado');
                     },
-                    child: const Text('Copiar')),
+                    child: Text('Copiar')),
                 FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: ink),
+                    style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
                     onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cerrar')),
+                    child: Text('Cerrar')),
               ],
             ));
 
-const views = [
+final views = [
   'Dashboard Ejecutivo',
   'Nova · Dashboard',
   'Nova · Insumos',
@@ -659,8 +753,9 @@ const views = [
   'Herramientas',
   'Reportes & Métricas',
   'Configuración',
+  'Diseño',
 ];
-const viewIcons = [
+final viewIcons = [
   Icons.space_dashboard_outlined,
   Icons.insights_outlined,
   Icons.inventory_2_outlined,
@@ -674,10 +769,11 @@ const viewIcons = [
   Icons.tune_outlined,
   Icons.analytics_outlined,
   Icons.settings_outlined,
+  Icons.palette_outlined,
 ];
 
 class Home extends StatefulWidget {
-  const Home({super.key});
+  Home({super.key});
   @override
   State<Home> createState() => _HomeState();
 }
@@ -686,7 +782,7 @@ class _HomeState extends State<Home> {
   int idx = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   // Destinos principales de la barra inferior nativa; el resto va en el drawer.
-  static const _mainViews = [0, 3, 5, 9];
+  static final _mainViews = [0, 3, 5, 9];
   void refresh() {
     save();
     setState(() {});
@@ -708,7 +804,8 @@ class _HomeState extends State<Home> {
       9 => EventsView(refresh: refresh),
       10 => ToolsView(refresh: refresh),
       11 => ReportsView(refresh: refresh),
-      _ => ConfigView(refresh: refresh),
+      12 => ConfigView(refresh: refresh),
+      _ => DesignView(refresh: refresh),
     };
     return Scaffold(
       key: _scaffoldKey,
@@ -717,30 +814,30 @@ class _HomeState extends State<Home> {
         elevation: 0,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(views[idx],
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           Text('${S(settings['sede'])} · ${S(settings['chef'])}',
-              style: const TextStyle(fontSize: 11, color: muted)),
+              style: TextStyle(fontSize: 11, color: muted)),
         ]),
         actions: [
           IconButton(
               tooltip: 'Salir',
               onPressed: () => Navigator.pushReplacement(
-                  context, MaterialPageRoute(builder: (_) => const Login())),
-              icon: const Icon(Icons.logout_outlined)),
+                  context, MaterialPageRoute(builder: (_) => Login())),
+              icon: Icon(Icons.logout_outlined)),
         ],
       ),
       drawer: Drawer(
-        backgroundColor: Colors.white,
+        backgroundColor: cardC,
         child: ListView(padding: EdgeInsets.zero, children: [
           DrawerHeader(
-              decoration: const BoxDecoration(color: bg),
+              decoration: BoxDecoration(color: bg),
               child: Row(children: [
                 ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: Image.asset('assets/icon.png',
                         width: 72, height: 72, fit: BoxFit.contain)),
-                const SizedBox(width: 12),
-                const Expanded(
+                SizedBox(width: 12),
+                Expanded(
                     child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,14 +852,14 @@ class _HomeState extends State<Home> {
           for (var i = 0; i < views.length; i++)
             ListTile(
               contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                  EdgeInsets.symmetric(horizontal: 20, vertical: 2),
               leading: Container(
                   width: 38, height: 38,
                   decoration: BoxDecoration(
-                      color: idx == i ? ink : softFill,
+                      color: idx == i ? accent : softFill,
                       shape: BoxShape.circle),
                   child: Icon(viewIcons[i],
-                      size: 20, color: idx == i ? Colors.white : iconSoft)),
+                      size: 20, color: idx == i ? onAccent : iconSoft)),
               title: Text(views[i],
                   style: TextStyle(
                       color: ink,
@@ -789,7 +886,7 @@ class _HomeState extends State<Home> {
             setState(() => idx = _mainViews[i]);
           }
         },
-        destinations: const [
+        destinations: [
           NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home),
@@ -817,12 +914,12 @@ class _HomeState extends State<Home> {
 }
 
 Widget page(List<Widget> children) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: children);
+    padding: EdgeInsets.fromLTRB(16, 4, 16, 32), children: children);
 
 class DashboardView extends StatelessWidget {
   final VoidCallback refresh;
   final ValueChanged<int> go;
-  const DashboardView({super.key, required this.refresh, required this.go});
+  DashboardView({super.key, required this.refresh, required this.go});
   @override
   Widget build(BuildContext context) {
     final kpis = L('kpis');
@@ -854,19 +951,19 @@ class DashboardView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(S(M(k)['label']),
-                        style: const TextStyle(color: muted, fontSize: 12)),
-                    const SizedBox(height: 6),
+                        style: TextStyle(color: muted, fontSize: 12)),
+                    SizedBox(height: 6),
                     Text('${S(M(k)['primaryValue'])} ${S(M(k)['secondaryValue'])}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 20, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     bar(N(M(k)['progress'])),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Text(S(M(k)['detailLeft']),
-                        style: const TextStyle(fontSize: 11, color: muted)),
+                        style: TextStyle(fontSize: 11, color: muted)),
                     Text(S(M(k)['detailRight']),
-                        style: const TextStyle(fontSize: 11, color: muted)),
-                    const Text('Toca para editar',
+                        style: TextStyle(fontSize: 11, color: muted)),
+                    Text('Toca para editar',
                         style: TextStyle(fontSize: 10, color: muted)),
                   ])),
             ),
@@ -902,10 +999,10 @@ class DashboardView extends StatelessWidget {
           Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(S(M(p)['module']),
-                style: const TextStyle(fontWeight: FontWeight.w800)),
+                style: TextStyle(fontWeight: FontWeight.w800)),
             Text(S(M(p)['detail']),
-                style: const TextStyle(color: muted, fontSize: 12)),
-            const SizedBox(height: 6),
+                style: TextStyle(color: muted, fontSize: 12)),
+            SizedBox(height: 6),
             Wrap(spacing: 6, children: [
               badge(S(M(p)['volume'])),
               badge(S(M(p)['foodCost'])),
@@ -913,20 +1010,20 @@ class DashboardView extends StatelessWidget {
             ]),
           ])),
           Text(S(M(p)['amount']),
-              style: const TextStyle(fontWeight: FontWeight.w800)),
+              style: TextStyle(fontWeight: FontWeight.w800)),
         ])),
       section('Alertas ejecutivas'),
       for (final a in L('alerts'))
         card(ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.warning_amber_outlined, color: red),
+          leading: Icon(Icons.warning_amber_outlined, color: red),
           title: Text(S(M(a)['title']),
-              style: const TextStyle(fontWeight: FontWeight.w800)),
+              style: TextStyle(fontWeight: FontWeight.w800)),
           subtitle: Text(S(M(a)['detail'])),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             badge(S(M(a)['badge']), dark: true),
             IconButton(
-                icon: const Icon(Icons.close),
+                icon: Icon(Icons.close),
                 onPressed: () {
                   L('alerts').removeWhere((e) => M(e)['id'] == M(a)['id']);
                   refresh();
@@ -942,32 +1039,32 @@ class DashboardView extends StatelessWidget {
               refresh();
             }
           },
-          icon: const Icon(Icons.add),
-          label: const Text('Agregar alerta')),
+          icon: Icon(Icons.add),
+          label: Text('Agregar alerta')),
       section('Estaciones KDS'),
       for (final s in L('stations'))
         card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
                 child: Text(S(M(s)['name']),
-                    style: const TextStyle(fontWeight: FontWeight.w800))),
+                    style: TextStyle(fontWeight: FontWeight.w800))),
             badge('${N(M(s)['progress']).round()}%', dark: true),
           ]),
-          Text(S(M(s)['note']), style: const TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(height: 8),
+          Text(S(M(s)['note']), style: TextStyle(color: muted, fontSize: 12)),
+          SizedBox(height: 8),
           bar(N(M(s)['progress'])),
         ])),
       section('Fichas técnicas GO DELI',
           '${L('fichas').length} fichas · ${L('fichaComponents').length} componentes · ${L('fichaIngredients').length} ingredientes'),
       FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: ink),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
           onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
                   builder: (_) => FichasPage(refresh: refresh))),
-          icon: const Icon(Icons.description_outlined),
-          label: const Text('Ver las 20 fichas GO DELI')),
-      const SizedBox(height: 10),
+          icon: Icon(Icons.description_outlined),
+          label: Text('Ver las 20 fichas GO DELI')),
+      SizedBox(height: 10),
       Wrap(spacing: 8, children: [
         for (final (label, i) in [
           ('Recetas', 3), ('Insumos', 5), ('Eventos', 9), ('Herramientas', 10)
@@ -988,7 +1085,7 @@ void replaceById(String k, Map<String, dynamic> m) {
 
 class NovaDashboard extends StatelessWidget {
   final VoidCallback refresh;
-  const NovaDashboard({super.key, required this.refresh});
+  NovaDashboard({super.key, required this.refresh});
   @override
   Widget build(BuildContext context) {
     final insumos = L('insumos');
@@ -1012,8 +1109,8 @@ class NovaDashboard extends StatelessWidget {
     Widget stat(String l, String v) => SizedBox(
         width: 160,
         child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(l, style: const TextStyle(color: muted, fontSize: 12)),
-          Text(v, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          Text(l, style: TextStyle(color: muted, fontSize: 12)),
+          Text(v, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         ])));
     Widget chart(String title, List<MapEntry<String, num>> rows) =>
         horizontalBars(title, rows);
@@ -1045,18 +1142,18 @@ class NovaDashboard extends StatelessWidget {
             trailing: badge(S(M(a)['badge']), dark: true))),
       section('Favoritas ★', 'Toca la estrella en Recetas Maestras'),
       if (favs.isEmpty)
-        card(const Text('Sin favoritas todavía.', style: TextStyle(color: muted))),
+        card(Text('Sin favoritas todavía.', style: TextStyle(color: muted))),
       for (final r in L('recipes').where((e) => favs.contains('${M(e)['id']}')))
         card(ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.star, color: ink),
+            leading: Icon(Icons.star, color: ink),
             title: Text(S(M(r)['name'])),
             subtitle: Text('${S(M(r)['code'])} · 1 persona'),
             trailing: Text(money(M(r)['cost'])))),
       section('Pedido automático',
           'Insumos bajo stock mínimo: ${insumos.where((e) => N(M(e)['minStock']) > 0 && N(M(e)['stock']) < N(M(e)['minStock'])).length}'),
       FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: ink),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
           onPressed: () {
             final low = insumos
                 .where((e) =>
@@ -1074,13 +1171,13 @@ class NovaDashboard extends StatelessWidget {
             refresh();
             snack(context, 'Orden de compra creada en Compras & Proveedores');
           },
-          icon: const Icon(Icons.shopping_cart_outlined),
-          label: const Text('Generar pedido automático')),
+          icon: Icon(Icons.shopping_cart_outlined),
+          label: Text('Generar pedido automático')),
     ]);
   }
 }
 
-const insumoFields = [
+final insumoFields = [
   'name', 'brand', 'category', 'unit', 'presentation', 'price', 'stock',
   'minStock', 'supplier', 'warehouse'
 ];
@@ -1110,16 +1207,16 @@ Widget insumoTile(BuildContext ctx, dynamic e, VoidCallback refresh,
     if (onSelect != null)
       Checkbox(
           value: selected ?? false,
-          activeColor: ink,
-          checkColor: Colors.white,
+          activeColor: accent,
+          checkColor: onAccent,
           onChanged: (v) => onSelect(v ?? false)),
     Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(S(m['name']), style: const TextStyle(fontWeight: FontWeight.w700)),
+      Text(S(m['name']), style: TextStyle(fontWeight: FontWeight.w700)),
       Text(
           '${S(m['brand'])} · ${S(m['category'])} · ${S(m['supplier'])} · ${S(m['warehouse'])}',
-          style: const TextStyle(color: muted, fontSize: 12)),
-      const SizedBox(height: 6),
+          style: TextStyle(color: muted, fontSize: 12)),
+      SizedBox(height: 6),
       Wrap(spacing: 6, children: [
         badge(N(m['price']) == 0
             ? '\$0 pendiente'
@@ -1131,15 +1228,15 @@ Widget insumoTile(BuildContext ctx, dynamic e, VoidCallback refresh,
     ])),
     if (nova)
       FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: ink),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
           onPressed: () => editInsumo(ctx, m, refresh),
-          child: const Text('Modificar'))
+          child: Text('Modificar'))
     else ...[
       IconButton(
-          icon: const Icon(Icons.edit_outlined),
+          icon: Icon(Icons.edit_outlined),
           onPressed: () => editInsumo(ctx, m, refresh)),
       IconButton(
-          icon: const Icon(Icons.delete_outline),
+          icon: Icon(Icons.delete_outline),
           onPressed: () {
             L('insumos').removeWhere((x) => M(x)['id'] == m['id']);
             refresh();
@@ -1150,7 +1247,7 @@ Widget insumoTile(BuildContext ctx, dynamic e, VoidCallback refresh,
 
 class NovaInsumos extends StatefulWidget {
   final VoidCallback refresh;
-  const NovaInsumos({super.key, required this.refresh});
+  NovaInsumos({super.key, required this.refresh});
   @override
   State<NovaInsumos> createState() => _NovaInsumosState();
 }
@@ -1167,7 +1264,7 @@ class _NovaInsumosState extends State<NovaInsumos> {
         .toList();
     return Stack(children: [
       ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 90),
         itemCount: rows.length + 1,
         itemBuilder: (_, i) {
           if (i == 0) {
@@ -1176,21 +1273,21 @@ class _NovaInsumosState extends State<NovaInsumos> {
                   '${L('insumos').length} insumos · importación, buscador y Modificar'),
               Wrap(spacing: 8, children: [
                 FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: ink),
+                    style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
                     onPressed: () => importCsv(context, widget.refresh),
-                    icon: const Icon(Icons.upload_file_outlined),
-                    label: const Text('Importar Excel/CSV')),
+                    icon: Icon(Icons.upload_file_outlined),
+                    label: Text('Importar Excel/CSV')),
                 OutlinedButton.icon(
                     onPressed: () => editInsumo(context, null, widget.refresh),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Nuevo insumo')),
+                    icon: Icon(Icons.add),
+                    label: Text('Nuevo insumo')),
               ]),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               searchBox('Buscar insumo o proveedor…',
                   (v) => setState(() => q = v)),
               Text('${rows.length} resultados',
-                  style: const TextStyle(color: muted, fontSize: 12)),
-              const SizedBox(height: 8),
+                  style: TextStyle(color: muted, fontSize: 12)),
+              SizedBox(height: 8),
             ]);
           }
           final e = rows[i - 1];
@@ -1208,13 +1305,13 @@ class _NovaInsumosState extends State<NovaInsumos> {
           right: 16,
           bottom: 16,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-                color: ink, borderRadius: BorderRadius.circular(999)),
+                color: accent, borderRadius: BorderRadius.circular(999)),
             child: Row(children: [
               Text('${sel.length} seleccionados',
-                  style: const TextStyle(color: Colors.white)),
-              const Spacer(),
+                  style: TextStyle(color: onAccent)),
+              Spacer(),
               TextButton(
                   onPressed: () {
                     L('insumos')
@@ -1222,12 +1319,12 @@ class _NovaInsumosState extends State<NovaInsumos> {
                     sel.clear();
                     widget.refresh();
                   },
-                  child: const Text('Eliminar',
-                      style: TextStyle(color: Colors.white))),
+                  child: Text('Eliminar',
+                      style: TextStyle(color: onAccent))),
               TextButton(
                   onPressed: () => setState(sel.clear),
-                  child: const Text('Limpiar',
-                      style: TextStyle(color: Colors.white))),
+                  child: Text('Limpiar',
+                      style: TextStyle(color: onAccent))),
             ]),
           ),
         ),
@@ -1240,26 +1337,26 @@ Future<void> importCsv(BuildContext ctx, VoidCallback refresh) async {
   final ok = await showDialog<bool>(
       context: ctx,
       builder: (_) => AlertDialog(
-            title: const Text('Importar insumos Excel/CSV'),
+            title: Text('Importar insumos Excel/CSV'),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text(
+              Text(
                   'Pega renglones: Nombre,Unidad,Costo,Proveedor. Se agregan solo los que no existen, sin duplicar ni borrar.',
                   style: TextStyle(fontSize: 12, color: muted)),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               TextField(
                   controller: c,
                   maxLines: 8,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                       hintText: 'Aguacate hass,kg,85,Proveedor')),
             ]),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancelar')),
+                  child: Text('Cancelar')),
               FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: ink),
+                  style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Importar')),
+                  child: Text('Importar')),
             ],
           ));
   if (ok != true) return;
@@ -1288,7 +1385,7 @@ Future<void> importCsv(BuildContext ctx, VoidCallback refresh) async {
 
 class CatalogView extends StatefulWidget {
   final VoidCallback refresh;
-  const CatalogView({super.key, required this.refresh});
+  CatalogView({super.key, required this.refresh});
   @override
   State<CatalogView> createState() => _CatalogViewState();
 }
@@ -1310,7 +1407,7 @@ class _CatalogViewState extends State<CatalogView> {
           .toList();
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 32),
       itemCount: rows.length + 1,
       itemBuilder: (_, i) {
         if (i == 0) {
@@ -1322,9 +1419,9 @@ class _CatalogViewState extends State<CatalogView> {
             searchBox('Buscar insumo…', (v) => setState(() => q = v)),
             OutlinedButton.icon(
                 onPressed: () => editInsumo(context, null, widget.refresh),
-                icon: const Icon(Icons.add),
-                label: const Text('Nuevo insumo')),
-            const SizedBox(height: 10),
+                icon: Icon(Icons.add),
+                label: Text('Nuevo insumo')),
+            SizedBox(height: 10),
           ]);
         }
         return insumoTile(context, rows[i - 1], widget.refresh);
@@ -1368,7 +1465,7 @@ Widget coverThumb(String key, {double size = 52}) {
         width: size, height: size,
         decoration: BoxDecoration(
             color: softFill, borderRadius: BorderRadius.circular(14)),
-        child: const Icon(Icons.restaurant_outlined, color: iconSoft));
+        child: Icon(Icons.restaurant_outlined, color: iconSoft));
   }
   return ClipRRect(
       borderRadius: BorderRadius.circular(14),
@@ -1376,7 +1473,7 @@ Widget coverThumb(String key, {double size = 52}) {
           width: size, height: size, fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => Container(
               width: size, height: size, color: softFill,
-              child: const Icon(Icons.image_not_supported_outlined,
+              child: Icon(Icons.image_not_supported_outlined,
                   color: iconSoft))));
 }
 
@@ -1429,31 +1526,31 @@ Widget photoSection(BuildContext ctx, String key, VoidCallback refresh) {
 
   return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(children: [
-      const Icon(Icons.photo_library_outlined, color: iconSoft, size: 20),
-      const SizedBox(width: 8),
-      const Text('Fotos del platillo',
+      Icon(Icons.photo_library_outlined, color: iconSoft, size: 20),
+      SizedBox(width: 8),
+      Text('Fotos del platillo',
           style: TextStyle(fontWeight: FontWeight.w800)),
     ]),
-    const SizedBox(height: 4),
+    SizedBox(height: 4),
     Text(
         paths.isEmpty
             ? 'Sin fotos todavía. Busca una imagen en la galería de tu dispositivo.'
             : '${paths.length} foto(s) · la primera es portada',
-        style: const TextStyle(color: muted, fontSize: 12)),
+        style: TextStyle(color: muted, fontSize: 12)),
     if (paths.isNotEmpty) ...[
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       SizedBox(
         height: 112,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: paths.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          separatorBuilder: (_, __) => SizedBox(width: 10),
           itemBuilder: (_, i) => Stack(children: [
             GestureDetector(
               onTap: () => showDialog(
                   context: ctx,
                   builder: (_) => Dialog(
-                      insetPadding: const EdgeInsets.all(16),
+                      insetPadding: EdgeInsets.all(16),
                       child: ClipRRect(
                           borderRadius: BorderRadius.circular(18),
                           child: Image.file(File(paths[i]),
@@ -1464,7 +1561,7 @@ Widget photoSection(BuildContext ctx, String key, VoidCallback refresh) {
                       width: 112, height: 112, fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(
                           width: 112, height: 112, color: softFill,
-                          child: const Icon(
+                          child: Icon(
                               Icons.image_not_supported_outlined,
                               color: iconSoft)))),
             ),
@@ -1472,12 +1569,12 @@ Widget photoSection(BuildContext ctx, String key, VoidCallback refresh) {
               Positioned(
                   left: 6, top: 6,
                   child: Container(
-                      padding: const EdgeInsets.symmetric(
+                      padding: EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.92),
                           borderRadius: BorderRadius.circular(999)),
-                      child: const Text('Portada',
+                      child: Text('Portada',
                           style: TextStyle(
                               fontSize: 10, fontWeight: FontWeight.w800)))),
             Positioned(
@@ -1487,33 +1584,33 @@ Widget photoSection(BuildContext ctx, String key, VoidCallback refresh) {
                     style: IconButton.styleFrom(
                         backgroundColor:
                             Colors.white.withValues(alpha: 0.92),
-                        minimumSize: const Size(32, 32),
+                        minimumSize: Size(32, 32),
                         padding: EdgeInsets.zero),
-                    icon: const Icon(Icons.delete_outline,
+                    icon: Icon(Icons.delete_outline,
                         size: 17, color: graphite),
                     onPressed: () => remove(paths[i]))),
           ]),
         ),
       ),
     ],
-    const SizedBox(height: 12),
+    SizedBox(height: 12),
     Wrap(spacing: 8, runSpacing: 8, children: [
       FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: ink),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
           onPressed: () => pick(ImageSource.gallery),
-          icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('Buscar imagen en galería')),
+          icon: Icon(Icons.photo_library_outlined),
+          label: Text('Buscar imagen en galería')),
       OutlinedButton.icon(
           onPressed: () => pick(ImageSource.camera),
-          icon: const Icon(Icons.camera_alt_outlined),
-          label: const Text('Tomar foto')),
+          icon: Icon(Icons.camera_alt_outlined),
+          label: Text('Tomar foto')),
     ]),
   ]));
 }
 
 class RecipesView extends StatefulWidget {
   final VoidCallback refresh;
-  const RecipesView({super.key, required this.refresh});
+  RecipesView({super.key, required this.refresh});
   @override
   State<RecipesView> createState() => _RecipesViewState();
 }
@@ -1532,7 +1629,7 @@ class _RecipesViewState extends State<RecipesView> {
       rows = rows.where((e) => favs.contains('${M(e)['id']}')).toList();
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 32),
       itemCount: rows.length + 1,
       itemBuilder: (_, i) {
         if (i == 0) {
@@ -1552,7 +1649,7 @@ class _RecipesViewState extends State<RecipesView> {
             searchBox('Buscar receta o código…', (v) => setState(() => q = v)),
             Wrap(spacing: 8, children: [
               FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: ink),
+                  style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
                   onPressed: () async {
                     final r = await formDialog(context, 'Nueva receta',
                         ['code', 'name', 'description', 'cost']);
@@ -1568,17 +1665,17 @@ class _RecipesViewState extends State<RecipesView> {
                       widget.refresh();
                     }
                   },
-                  icon: const Icon(Icons.add),
-                  label: const Text('Nueva receta')),
+                  icon: Icon(Icons.add),
+                  label: Text('Nueva receta')),
               OutlinedButton.icon(
                   onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
                           builder: (_) => FichasPage(refresh: widget.refresh))),
-                  icon: const Icon(Icons.description_outlined),
+                  icon: Icon(Icons.description_outlined),
                   label: Text('Fichas GO DELI (${L('fichas').length})')),
             ]),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
           ]);
         }
         final m = M(rows[i - 1]);
@@ -1595,13 +1692,13 @@ class _RecipesViewState extends State<RecipesView> {
                 onPressed: () => toggleFav(m['id'], widget.refresh)),
           ]),
           title: Text(S(m['name']),
-              style: const TextStyle(fontWeight: FontWeight.w700)),
+              style: TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(
               '${S(m['code'])} · 1 persona · ${S(m['description'])}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis),
           trailing: Text(money(m['cost']),
-              style: const TextStyle(fontWeight: FontWeight.w800)),
+              style: TextStyle(fontWeight: FontWeight.w800)),
           onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -1616,7 +1713,7 @@ class _RecipesViewState extends State<RecipesView> {
 class RecipeDetail extends StatefulWidget {
   final Map<String, dynamic> recipe;
   final VoidCallback refresh;
-  const RecipeDetail({super.key, required this.recipe, required this.refresh});
+  RecipeDetail({super.key, required this.recipe, required this.refresh});
   @override
   State<RecipeDetail> createState() => _RecipeDetailState();
 }
@@ -1645,7 +1742,7 @@ class _RecipeDetailState extends State<RecipeDetail> {
         photoSection(context, 'recipe-${r['id']}', upd),
         section('Escandallo', '${lines.length} renglones · toca cantidad/costo para recalcular'),
         if (lines.isEmpty)
-          card(const Text(
+          card(Text(
               'Sin escandallo por ingrediente capturado. Costo directo pendiente de captura.',
               style: TextStyle(color: muted))),
         for (final e in lines)
@@ -1689,13 +1786,13 @@ class _RecipeDetailState extends State<RecipeDetail> {
                 upd();
               }
             },
-            icon: const Icon(Icons.add),
-            label: const Text('Agregar ingrediente al escandallo')),
-        const SizedBox(height: 12),
+            icon: Icon(Icons.add),
+            label: Text('Agregar ingrediente al escandallo')),
+        SizedBox(height: 12),
         card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Costo directo recalculado: ${money(total)}',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          const SizedBox(height: 8),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             badge('Mano de obra: \$0 pendiente'),
             badge('Overhead: \$0 pendiente'),
@@ -1707,7 +1804,7 @@ class _RecipeDetailState extends State<RecipeDetail> {
         ])),
         Wrap(spacing: 8, children: [
           FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: ink),
+              style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
               onPressed: () {
                 for (final e in lines) {
                   (D['_shopping'] as List).add({
@@ -1719,8 +1816,8 @@ class _RecipeDetailState extends State<RecipeDetail> {
                 upd();
                 snack(context, 'Ingredientes agregados a lista de compras en Herramientas');
               },
-              icon: const Icon(Icons.shopping_cart_outlined),
-              label: const Text('Usar receta · a compras')),
+              icon: Icon(Icons.shopping_cart_outlined),
+              label: Text('Usar receta · a compras')),
           OutlinedButton.icon(
               onPressed: () async {
                 final res = await formDialog(context, 'Editar receta',
@@ -1733,16 +1830,16 @@ class _RecipeDetailState extends State<RecipeDetail> {
                   upd();
                 }
               },
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Editar')),
+              icon: Icon(Icons.edit_outlined),
+              label: Text('Editar')),
           OutlinedButton.icon(
               onPressed: () {
                 L('recipes').removeWhere((e) => M(e)['id'] == r['id']);
                 widget.refresh();
                 Navigator.pop(context);
               },
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Eliminar')),
+              icon: Icon(Icons.delete_outline),
+              label: Text('Eliminar')),
         ]),
       ]),
     );
@@ -1751,13 +1848,13 @@ class _RecipeDetailState extends State<RecipeDetail> {
 
 class FichasPage extends StatelessWidget {
   final VoidCallback refresh;
-  const FichasPage({super.key, required this.refresh});
+  FichasPage({super.key, required this.refresh});
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
             backgroundColor: bg,
             elevation: 0,
-            title: const Text('Fichas técnicas GO DELI')),
+            title: Text('Fichas técnicas GO DELI')),
         body: page([
           section('Fichas GO DELI',
               '${L('fichas').length} fichas · ${L('fichaComponents').length} componentes · ${L('fichaIngredients').length} ingredientes'),
@@ -1766,7 +1863,7 @@ class FichasPage extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: coverThumb('ficha-${M(f)['id']}'),
               title: Text(S(M(f)['name']),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(
                   '${S(M(f)['category'])} · ${S(M(f)['protein'])} · ${S(M(f)['componentsSummary'])}',
                   maxLines: 2,
@@ -1788,7 +1885,7 @@ class FichasPage extends StatelessWidget {
 class FichaDetail extends StatefulWidget {
   final Map<String, dynamic> ficha;
   final VoidCallback refresh;
-  const FichaDetail({super.key, required this.ficha, required this.refresh});
+  FichaDetail({super.key, required this.ficha, required this.refresh});
   @override
   State<FichaDetail> createState() => _FichaDetailState();
 }
@@ -1810,7 +1907,7 @@ class _FichaDetailState extends State<FichaDetail> {
         .toList();
     return Scaffold(
       appBar: AppBar(
-          backgroundColor: bg, elevation: 0, title: const Text('Ficha técnica')),
+          backgroundColor: bg, elevation: 0, title: Text('Ficha técnica')),
       body: page([
         section(S(f['name']),
             '${S(f['category'])} · ${S(f['protein'])} · ${S(f['season'])}'),
@@ -1819,7 +1916,7 @@ class _FichaDetailState extends State<FichaDetail> {
           Text('Almacenamiento: ${S(f['storage'])}'),
           Text('Temperatura seguridad: ${S(f['safetyTemp'])}'),
           Text('Tiempo producción: ${S(f['prodTime'])}'),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             badge('Light ${money(f['costLight'])}'),
             badge('Balanceado ${money(f['costBal'])}'),
@@ -1863,8 +1960,8 @@ class _FichaDetailState extends State<FichaDetail> {
                 upd();
               }
             },
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Capturar MO / overhead / fijos / vida útil / PVP')),
+            icon: Icon(Icons.edit_outlined),
+            label: Text('Capturar MO / overhead / fijos / vida útil / PVP')),
       ]),
     );
   }
@@ -1872,7 +1969,7 @@ class _FichaDetailState extends State<FichaDetail> {
 
 class SubrecipesView extends StatefulWidget {
   final VoidCallback refresh;
-  const SubrecipesView({super.key, required this.refresh});
+  SubrecipesView({super.key, required this.refresh});
   @override
   State<SubrecipesView> createState() => _SubrecipesViewState();
 }
@@ -1885,7 +1982,7 @@ class _SubrecipesViewState extends State<SubrecipesView> {
         .where((e) => S(M(e)['name']).toLowerCase().contains(q.toLowerCase()))
         .toList();
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 32),
       itemCount: rows.length + 1,
       itemBuilder: (_, i) {
         if (i == 0) {
@@ -1906,16 +2003,16 @@ class _SubrecipesViewState extends State<SubrecipesView> {
                     widget.refresh();
                   }
                 },
-                icon: const Icon(Icons.add),
-                label: const Text('Nueva subreceta')),
-            const SizedBox(height: 10),
+                icon: Icon(Icons.add),
+                label: Text('Nueva subreceta')),
+            SizedBox(height: 10),
           ]);
         }
         final m = M(rows[i - 1]);
         return card(ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(S(m['name']),
-              style: const TextStyle(fontWeight: FontWeight.w700)),
+              style: TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(
               '${S(m['code'])} · ${S(m['yieldLabel'])} · merma ${N(m['wastePct'])}% · ${S(m['notes'])}'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1923,7 +2020,7 @@ class _SubrecipesViewState extends State<SubrecipesView> {
                 ? '\$0 pendiente'
                 : '${money(m['costPerUnit'])}/${S(m['unit'])}'),
             IconButton(
-                icon: const Icon(Icons.edit_outlined),
+                icon: Icon(Icons.edit_outlined),
                 onPressed: () async {
                   final r = await formDialog(context, 'Editar subreceta',
                       ['code', 'name', 'unit', 'yieldLabel', 'costPerUnit', 'wastePct', 'notes'], m);
@@ -1936,7 +2033,7 @@ class _SubrecipesViewState extends State<SubrecipesView> {
                   }
                 }),
             IconButton(
-                icon: const Icon(Icons.delete_outline),
+                icon: Icon(Icons.delete_outline),
                 onPressed: () {
                   L('subrecipes').removeWhere((e) => M(e)['id'] == m['id']);
                   widget.refresh();
@@ -1950,7 +2047,7 @@ class _SubrecipesViewState extends State<SubrecipesView> {
 
 class InventoryView extends StatefulWidget {
   final VoidCallback refresh;
-  const InventoryView({super.key, required this.refresh});
+  InventoryView({super.key, required this.refresh});
   @override
   State<InventoryView> createState() => _InventoryViewState();
 }
@@ -1974,7 +2071,7 @@ class _InventoryViewState extends State<InventoryView> {
         .where((e) => S(M(e)['name']).toLowerCase().contains(q.toLowerCase()))
         .toList();
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 32),
       itemCount: rows.length + 1,
       itemBuilder: (_, i) {
         if (i == 0) {
@@ -1984,7 +2081,7 @@ class _InventoryViewState extends State<InventoryView> {
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final e in warehouses.entries) badge('${e.key}: ${e.value}')
             ]),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             searchBox('Buscar en inventario…', (v) => setState(() => q = v)),
           ]);
         }
@@ -1992,12 +2089,12 @@ class _InventoryViewState extends State<InventoryView> {
         return card(Row(children: [
           Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(S(m['name']), style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(S(m['name']), style: TextStyle(fontWeight: FontWeight.w700)),
             Text('${S(m['warehouse'])} · mín ${N(m['minStock']).round()} ${S(m['unit'])}',
-                style: const TextStyle(color: muted, fontSize: 12)),
+                style: TextStyle(color: muted, fontSize: 12)),
           ])),
           IconButton(
-              icon: const Icon(Icons.remove_circle_outline),
+              icon: Icon(Icons.remove_circle_outline),
               onPressed: () {
                 m['stock'] = (N(m['stock']) - 1).clamp(0, 1e9);
                 replaceById('insumos', m);
@@ -2005,7 +2102,7 @@ class _InventoryViewState extends State<InventoryView> {
               }),
           badge('${N(m['stock']).round()} ${S(m['unit'])}', dark: true),
           IconButton(
-              icon: const Icon(Icons.add_circle_outline),
+              icon: Icon(Icons.add_circle_outline),
               onPressed: () {
                 m['stock'] = N(m['stock']) + 1;
                 replaceById('insumos', m);
@@ -2019,7 +2116,7 @@ class _InventoryViewState extends State<InventoryView> {
 
 class PurchasesView extends StatelessWidget {
   final VoidCallback refresh;
-  const PurchasesView({super.key, required this.refresh});
+  PurchasesView({super.key, required this.refresh});
   @override
   Widget build(BuildContext context) {
     final suppliers = <String, int>{};
@@ -2036,12 +2133,12 @@ class PurchasesView extends StatelessWidget {
           Row(children: [
             Expanded(
                 child: Text('${S(M(po)['code'])} · ${S(M(po)['supplier'])}',
-                    style: const TextStyle(fontWeight: FontWeight.w800))),
+                    style: TextStyle(fontWeight: FontWeight.w800))),
             Text(money(M(po)['amount']),
-                style: const TextStyle(fontWeight: FontWeight.w800)),
+                style: TextStyle(fontWeight: FontWeight.w800)),
           ]),
-          Text(S(M(po)['dateStr']), style: const TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(height: 8),
+          Text(S(M(po)['dateStr']), style: TextStyle(color: muted, fontSize: 12)),
+          SizedBox(height: 8),
           Row(children: [
             blackDropdown(
                 S(M(po)['status']),
@@ -2051,9 +2148,9 @@ class PurchasesView extends StatelessWidget {
               replaceById('purchaseOrders', m);
               refresh();
             }),
-            const Spacer(),
+            Spacer(),
             IconButton(
-                icon: const Icon(Icons.edit_outlined),
+                icon: Icon(Icons.edit_outlined),
                 onPressed: () async {
                   final m = M(po);
                   final r = await formDialog(context, 'Editar orden',
@@ -2066,7 +2163,7 @@ class PurchasesView extends StatelessWidget {
                   }
                 }),
             IconButton(
-                icon: const Icon(Icons.delete_outline),
+                icon: Icon(Icons.delete_outline),
                 onPressed: () {
                   L('purchaseOrders')
                       .removeWhere((e) => M(e)['id'] == M(po)['id']);
@@ -2075,7 +2172,7 @@ class PurchasesView extends StatelessWidget {
           ]),
         ])),
       FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: ink),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
           onPressed: () async {
             final r = await formDialog(context, 'Nueva orden de compra',
                 ['code', 'supplier', 'amount', 'dateStr']);
@@ -2089,8 +2186,8 @@ class PurchasesView extends StatelessWidget {
               refresh();
             }
           },
-          icon: const Icon(Icons.add),
-          label: const Text('Nueva orden de compra')),
+          icon: Icon(Icons.add),
+          label: Text('Nueva orden de compra')),
       section('Precios críticos de proveedor'),
       for (final s in L('supplierPrices'))
         card(ListTile(
@@ -2113,11 +2210,11 @@ class PurchasesView extends StatelessWidget {
 
 class PlannerView extends StatelessWidget {
   final VoidCallback refresh;
-  const PlannerView({super.key, required this.refresh});
+  PlannerView({super.key, required this.refresh});
   @override
   Widget build(BuildContext context) {
     final planner = M(D['_planner'] ?? {});
-    const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
     final recipeNames = L('recipes').map((e) => S(M(e)['name'])).toList();
     return page([
       section('Planificador Producción', 'Estaciones KDS, semana y lotes GO DELI'),
@@ -2127,15 +2224,15 @@ class PlannerView extends StatelessWidget {
           Row(children: [
             Expanded(
                 child: Text(S(M(s)['name']),
-                    style: const TextStyle(fontWeight: FontWeight.w800))),
+                    style: TextStyle(fontWeight: FontWeight.w800))),
             badge('${N(M(s)['progress']).round()}%', dark: true),
           ]),
-          Text(S(M(s)['note']), style: const TextStyle(color: muted, fontSize: 12)),
+          Text(S(M(s)['note']), style: TextStyle(color: muted, fontSize: 12)),
           Slider(
             value: N(M(s)['progress']).clamp(0, 100).toDouble(),
             min: 0,
             max: 100,
-            activeColor: ink,
+            activeColor: accent,
             onChanged: (v) {
               final m = M(s);
               m['progress'] = v.round();
@@ -2154,19 +2251,19 @@ class PlannerView extends StatelessWidget {
               refresh();
             }
           },
-          icon: const Icon(Icons.add),
-          label: const Text('Nueva estación')),
+          icon: Icon(Icons.add),
+          label: Text('Nueva estación')),
       section('Planificador semanal'),
       for (final d in days)
         card(Row(children: [
           SizedBox(
               width: 90,
-              child: Text(d, style: const TextStyle(fontWeight: FontWeight.w800))),
+              child: Text(d, style: TextStyle(fontWeight: FontWeight.w800))),
           Expanded(
               child: Text(S(planner[d]).isEmpty ? 'Sin asignar' : S(planner[d]),
                   overflow: TextOverflow.ellipsis)),
           IconButton(
-              icon: const Icon(Icons.edit_outlined),
+              icon: Icon(Icons.edit_outlined),
               onPressed: () async {
                 final r = await formDialog(context, 'Receta del $d', ['receta'],
                     {'receta': S(planner[d])});
@@ -2179,15 +2276,15 @@ class PlannerView extends StatelessWidget {
         ])),
       if (recipeNames.isNotEmpty)
         Text('${recipeNames.length} recetas disponibles para planificar.',
-            style: const TextStyle(color: muted, fontSize: 12)),
+            style: TextStyle(color: muted, fontSize: 12)),
       section('Producción GO DELI',
           '${L('fichas').length} fichas listas para lote'),
       FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: ink),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
           onPressed: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => FichasPage(refresh: refresh))),
-          icon: const Icon(Icons.factory_outlined),
-          label: const Text('Abrir fichas de producción')),
+          icon: Icon(Icons.factory_outlined),
+          label: Text('Abrir fichas de producción')),
       section('Eventos en producción'),
       for (final e in L('events'))
         card(ListTile(
@@ -2201,7 +2298,7 @@ class PlannerView extends StatelessWidget {
 
 class EventsView extends StatelessWidget {
   final VoidCallback refresh;
-  const EventsView({super.key, required this.refresh});
+  EventsView({super.key, required this.refresh});
   @override
   Widget build(BuildContext context) => page([
         section('Eventos & Banquetes', '${L('events').length} eventos'),
@@ -2210,18 +2307,18 @@ class EventsView extends StatelessWidget {
             Row(children: [
               Expanded(
                   child: Text(S(M(e)['name']),
-                      style: const TextStyle(fontWeight: FontWeight.w800))),
+                      style: TextStyle(fontWeight: FontWeight.w800))),
               Text(money(M(e)['amount']),
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                  style: TextStyle(fontWeight: FontWeight.w800)),
             ]),
             Text(
                 '${S(M(e)['dateStr'])} · ${N(M(e)['pax']).round()} pax · ${S(M(e)['venue'])} · food cost ${N(M(e)['foodCostPct'])}%',
-                style: const TextStyle(color: muted, fontSize: 12)),
-            const SizedBox(height: 8),
+                style: TextStyle(color: muted, fontSize: 12)),
+            SizedBox(height: 8),
             bar(N(M(e)['collectedPct'])),
             Text('Cobrado ${N(M(e)['collectedPct']).round()}%',
-                style: const TextStyle(fontSize: 11, color: muted)),
-            const SizedBox(height: 8),
+                style: TextStyle(fontSize: 11, color: muted)),
+            SizedBox(height: 8),
             Row(children: [
               blackDropdown(S(M(e)['status']),
                   ['Cotización', 'Programado', 'En servicio hoy', 'Confirmado', 'Cerrado'],
@@ -2231,9 +2328,9 @@ class EventsView extends StatelessWidget {
                 replaceById('events', m);
                 refresh();
               }),
-              const Spacer(),
+              Spacer(),
               IconButton(
-                  icon: const Icon(Icons.edit_outlined),
+                  icon: Icon(Icons.edit_outlined),
                   onPressed: () async {
                     final m = M(e);
                     final r = await formDialog(context, 'Editar evento',
@@ -2248,7 +2345,7 @@ class EventsView extends StatelessWidget {
                     }
                   }),
               IconButton(
-                  icon: const Icon(Icons.delete_outline),
+                  icon: Icon(Icons.delete_outline),
                   onPressed: () {
                     L('events').removeWhere((x) => M(x)['id'] == M(e)['id']);
                     refresh();
@@ -2256,7 +2353,7 @@ class EventsView extends StatelessWidget {
             ]),
           ])),
         FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: ink),
+            style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
             onPressed: () async {
               final r = await formDialog(context, 'Nuevo evento',
                   ['name', 'dateStr', 'pax', 'venue', 'amount']);
@@ -2273,14 +2370,14 @@ class EventsView extends StatelessWidget {
                 refresh();
               }
             },
-            icon: const Icon(Icons.add),
-            label: const Text('Nuevo evento')),
+            icon: Icon(Icons.add),
+            label: Text('Nuevo evento')),
       ]);
 }
 
 class ToolsView extends StatefulWidget {
   final VoidCallback refresh;
-  const ToolsView({super.key, required this.refresh});
+  ToolsView({super.key, required this.refresh});
   @override
   State<ToolsView> createState() => _ToolsViewState();
 }
@@ -2300,14 +2397,14 @@ class _ToolsViewState extends State<ToolsView> {
           'Lista de compras, calculadora, planificador y respaldo'),
       section('Lista de compras automática', '${shopping.length} renglones'),
       if (shopping.isEmpty)
-        card(const Text(
+        card(Text(
             'Vacía. Usa “Usar receta · a compras” en una receta o agrega manual.',
             style: TextStyle(color: muted))),
       for (var i = 0; i < shopping.length; i++)
         card(CheckboxListTile(
           contentPadding: EdgeInsets.zero,
-          activeColor: ink,
-          checkColor: Colors.white,
+          activeColor: accent,
+          checkColor: onAccent,
           value: M(shopping[i])['done'] == true,
           title: Text(S(M(shopping[i])['name'])),
           subtitle: Text(S(M(shopping[i])['qty'])),
@@ -2330,16 +2427,16 @@ class _ToolsViewState extends State<ToolsView> {
                 setState(() {});
               }
             },
-            icon: const Icon(Icons.add),
-            label: const Text('Agregar manual')),
+            icon: Icon(Icons.add),
+            label: Text('Agregar manual')),
         OutlinedButton.icon(
             onPressed: () {
               shopping.clear();
               widget.refresh();
               setState(() {});
             },
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Vaciar lista')),
+            icon: Icon(Icons.delete_outline),
+            label: Text('Vaciar lista')),
         OutlinedButton.icon(
             onPressed: () => textDialog(
                 context,
@@ -2347,68 +2444,68 @@ class _ToolsViewState extends State<ToolsView> {
                 shopping
                     .map((e) => '${M(e)['done'] == true ? '✓' : '□'} ${S(M(e)['name'])} — ${S(M(e)['qty'])}')
                     .join('\n')),
-            icon: const Icon(Icons.ios_share_outlined),
-            label: const Text('Exportar texto')),
+            icon: Icon(Icons.ios_share_outlined),
+            label: Text('Exportar texto')),
       ]),
       section('Calculadora de costos por receta'),
       card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         DropdownButtonFormField<String>(
           value: recipe.isEmpty ? null : recipe,
-          hint: const Text('Elige receta'),
+          hint: Text('Elige receta'),
           items: recipes
               .map((e) => DropdownMenuItem(
                   value: S(M(e)['name']), child: Text(S(M(e)['name']))))
               .toList(),
           onChanged: (v) => setState(() => recipe = v ?? ''),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         Text('Personas: ${personas.round()}'),
         Slider(
             value: personas,
             min: 1,
             max: 500,
             divisions: 499,
-            activeColor: ink,
+            activeColor: accent,
             onChanged: (v) => setState(() => personas = v)),
         Text('Costo directo escalado: ${money(cost)}',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const Text('Base 1 persona. Mano de obra/overhead/PVP pendientes \$0.',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        Text('Base 1 persona. Mano de obra/overhead/PVP pendientes \$0.',
             style: TextStyle(color: muted, fontSize: 12)),
       ])),
       section('Planificador semanal'),
       for (final d in ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'])
         card(ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(d, style: const TextStyle(fontWeight: FontWeight.w800)),
+            title: Text(d, style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text(S(planner[d]).isEmpty ? 'Sin asignar' : S(planner[d])))),
       section('Respaldo e importación'),
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: ink),
+            style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
             onPressed: () => textDialog(context, 'Respaldo Mise en Place (JSON)',
-                const JsonEncoder.withIndent('  ').convert(D)),
-            icon: const Icon(Icons.backup_outlined),
-            label: const Text('Exportar respaldo')),
+                JsonEncoder.withIndent('  ').convert(D)),
+            icon: Icon(Icons.backup_outlined),
+            label: Text('Exportar respaldo')),
         OutlinedButton.icon(
             onPressed: () async {
               final c = TextEditingController();
               final ok = await showDialog<bool>(
                   context: context,
                   builder: (_) => AlertDialog(
-                        title: const Text('Importar respaldo JSON'),
+                        title: Text('Importar respaldo JSON'),
                         content: TextField(
                             controller: c,
                             maxLines: 8,
                             decoration:
-                                const InputDecoration(hintText: 'Pega el JSON')),
+                                InputDecoration(hintText: 'Pega el JSON')),
                         actions: [
                           TextButton(
                               onPressed: () => Navigator.pop(context, false),
-                              child: const Text('Cancelar')),
+                              child: Text('Cancelar')),
                           FilledButton(
-                              style: FilledButton.styleFrom(backgroundColor: ink),
+                              style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
                               onPressed: () => Navigator.pop(context, true),
-                              child: const Text('Restaurar')),
+                              child: Text('Restaurar')),
                         ],
                       ));
               if (ok == true) {
@@ -2424,12 +2521,12 @@ class _ToolsViewState extends State<ToolsView> {
                 }
               }
             },
-            icon: const Icon(Icons.restore_outlined),
-            label: const Text('Importar respaldo')),
+            icon: Icon(Icons.restore_outlined),
+            label: Text('Importar respaldo')),
         OutlinedButton.icon(
             onPressed: () => importCsv(context, widget.refresh),
-            icon: const Icon(Icons.upload_file_outlined),
-            label: const Text('Importar insumos CSV')),
+            icon: Icon(Icons.upload_file_outlined),
+            label: Text('Importar insumos CSV')),
       ]),
     ]);
   }
@@ -2437,7 +2534,7 @@ class _ToolsViewState extends State<ToolsView> {
 
 class ReportsView extends StatelessWidget {
   final VoidCallback refresh;
-  const ReportsView({super.key, required this.refresh});
+  ReportsView({super.key, required this.refresh});
   String report() {
     final cero = L('insumos').where((e) => N(M(e)['price']) == 0).length;
     final valor = L('insumos')
@@ -2485,10 +2582,10 @@ class ReportsView extends StatelessWidget {
           take: 6),
       card(SelectableText(report())),
       FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: ink),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
           onPressed: () => textDialog(context, 'Reporte exportable', report()),
-          icon: const Icon(Icons.ios_share_outlined),
-          label: const Text('Exportar reporte en texto')),
+          icon: Icon(Icons.ios_share_outlined),
+          label: Text('Exportar reporte en texto')),
       section('Recetas más caras'),
       for (final r in expensive.take(10))
         card(ListTile(
@@ -2509,7 +2606,7 @@ class ReportsView extends StatelessWidget {
 
 class ConfigView extends StatelessWidget {
   final VoidCallback refresh;
-  const ConfigView({super.key, required this.refresh});
+  ConfigView({super.key, required this.refresh});
   @override
   Widget build(BuildContext context) {
     final s = M(D['settings'] ?? {});
@@ -2522,16 +2619,16 @@ class ConfigView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: Image.asset('assets/icon.png',
                     width: 64, height: 64, fit: BoxFit.contain)),
-            title: const Text('gastro · Recipes cuisine book',
+            title: Text('gastro · Recipes cuisine book',
                 style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${S(s['sede'])} · ${S(s['chef'])} · ${S(s['chef_role'])}')),
         Text('Cuenta regresiva: ${S(s['countdown_label'])} ${S(s['countdown'])}'),
         Text('Último corte: ${S(s['last_cut'])}'),
         Text('Meta teórica food cost: ${S(s['meta_teorica'])}%'),
-        const Text('Acceso: solo contraseña 1991.'),
+        Text('Acceso: solo contraseña 1991.'),
       ])),
       FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: ink),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
           onPressed: () async {
             final r = await formDialog(context, 'Editar configuración',
                 ['sede', 'chef', 'chef_role', 'countdown', 'countdown_label', 'meta_teorica', 'timeframe'], s);
@@ -2541,24 +2638,24 @@ class ConfigView extends StatelessWidget {
               refresh();
             }
           },
-          icon: const Icon(Icons.edit_outlined),
-          label: const Text('Editar sede / chef')),
+          icon: Icon(Icons.edit_outlined),
+          label: Text('Editar sede / chef')),
       section('Importaciones'),
       Wrap(spacing: 8, runSpacing: 8, children: [
         OutlinedButton.icon(
             onPressed: () => importCsv(context, refresh),
-            icon: const Icon(Icons.upload_file_outlined),
-            label: const Text('Importar insumos Excel/CSV')),
+            icon: Icon(Icons.upload_file_outlined),
+            label: Text('Importar insumos Excel/CSV')),
         OutlinedButton.icon(
             onPressed: () => snack(context,
                 'Fichas GO DELI ya cargadas: ${L('fichas').length} fichas, ${L('fichaComponents').length} componentes, ${L('fichaIngredients').length} ingredientes'),
-            icon: const Icon(Icons.description_outlined),
-            label: const Text('Fichas GO DELI cargadas')),
+            icon: Icon(Icons.description_outlined),
+            label: Text('Fichas GO DELI cargadas')),
         OutlinedButton.icon(
             onPressed: () => snack(context,
                 'Insumos Grupo Paola cargados: ${L('insumos').length}'),
-            icon: const Icon(Icons.inventory_2_outlined),
-            label: const Text('Insumos Grupo Paola cargados')),
+            icon: Icon(Icons.inventory_2_outlined),
+            label: Text('Insumos Grupo Paola cargados')),
       ]),
       section('Datos locales'),
       card(Text(
@@ -2570,17 +2667,17 @@ class ConfigView extends StatelessWidget {
             final ok = await showDialog<bool>(
                 context: context,
                 builder: (_) => AlertDialog(
-                      title: const Text('Restablecer datos'),
-                      content: const Text(
+                      title: Text('Restablecer datos'),
+                      content: Text(
                           'Se borran los cambios locales y vuelve la data original de la app.'),
                       actions: [
                         TextButton(
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('Cancelar')),
+                            child: Text('Cancelar')),
                         FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: ink),
+                            style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
                             onPressed: () => Navigator.pop(context, true),
-                            child: const Text('Restablecer')),
+                            child: Text('Restablecer')),
                       ],
                     ));
             if (ok == true) {
@@ -2592,8 +2689,237 @@ class ConfigView extends StatelessWidget {
               if (context.mounted) snack(context, 'Datos restablecidos');
             }
           },
-          icon: const Icon(Icons.restart_alt_outlined),
-          label: const Text('Restablecer datos originales')),
+          icon: Icon(Icons.restart_alt_outlined),
+          label: Text('Restablecer datos originales')),
+    ]);
+  }
+}
+
+/// Módulo Diseño: logo circular sin fondo y paleta de colores de la app.
+/// Presets (gris mate, claro moderno, oscuro) y personalizado con
+/// sliders RGB + hex. Se guarda en el teléfono y aplica a toda la app.
+class DesignView extends StatefulWidget {
+  final VoidCallback refresh;
+  DesignView({super.key, required this.refresh});
+  @override
+  State<DesignView> createState() => _DesignViewState();
+}
+
+class _DesignViewState extends State<DesignView> {
+  // clave, etiqueta
+  static final fields = [
+    ['bg', 'Fondo'],
+    ['card', 'Tarjetas'],
+    ['border', 'Bordes'],
+    ['ink', 'Texto'],
+    ['muted', 'Texto secundario'],
+    ['accent', 'Botones / acento'],
+    ['login', 'Inicio / login'],
+    ['icon', 'Iconos'],
+    ['soft', 'Rellenos suaves'],
+  ];
+
+  Color colorOf(String k) => Color(currentPaletteMap()[k]!);
+
+  void setColor(String k, Color c) {
+    final m = currentPaletteMap();
+    m[k] = c.toARGB32();
+    paletteName = 'Personalizado';
+    applyPaletteMap(m);
+    savePalette();
+    setState(() {});
+  }
+
+  void applyPreset(PalettePreset p) {
+    paletteName = p.name;
+    applyPaletteMap(p.colors);
+    savePalette();
+    setState(() {});
+    snack(context, 'Paleta ${p.name} aplicada');
+  }
+
+  Widget rgbSlider(String k, String label, int value,
+      ValueChanged<int> onChanged) {
+    return Row(children: [
+      SizedBox(
+          width: 22,
+          child: Text(label,
+              style: TextStyle(fontWeight: FontWeight.w700, color: muted))),
+      Expanded(
+        child: Slider(
+          value: value.toDouble(),
+          min: 0,
+          max: 255,
+          divisions: 255,
+          activeColor: accent,
+          inactiveColor: softFill,
+          onChanged: (v) => onChanged(v.round()),
+        ),
+      ),
+      SizedBox(
+          width: 36,
+          child: Text('$value', textAlign: TextAlign.right)),
+    ]);
+  }
+
+  Widget colorEditor(String k, String label) {
+    final c = colorOf(k);
+    final r = (c.r * 255).round();
+    final g = (c.g * 255).round();
+    final b = (c.b * 255).round();
+    return card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+              color: c,
+              border: Border.all(color: borderC),
+              borderRadius: BorderRadius.circular(12)),
+        ),
+        SizedBox(width: 12),
+        Expanded(
+            child: Text(label,
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+        SizedBox(
+          width: 110,
+          child: TextFormField(
+            key: ValueKey('$k-${hexOf(c)}'),
+            initialValue: hexOf(c),
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+                labelText: 'Hex', isDense: true, hintText: '#RRGGBB'),
+            onFieldSubmitted: (t) {
+              final parsed = parseHex(t);
+              if (parsed != null) {
+                setColor(k, parsed);
+              } else {
+                snack(context, 'Hex no válido. Ejemplo: #C4C4C4');
+                setState(() {});
+              }
+            },
+          ),
+        ),
+      ]),
+      SizedBox(height: 6),
+      rgbSlider(k, 'R', r, (v) => setColor(k, Color.fromARGB(255, v, g, b))),
+      rgbSlider(k, 'G', g, (v) => setColor(k, Color.fromARGB(255, r, v, b))),
+      rgbSlider(k, 'B', b, (v) => setColor(k, Color.fromARGB(255, r, g, v))),
+    ]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return page([
+      section('Diseño', 'Logo y paleta de colores de gastro'),
+      // Logo circular sin fondo sobre el gris de inicio.
+      Container(
+        margin: EdgeInsets.only(bottom: 12),
+        padding: EdgeInsets.all(20),
+        decoration: BoxDecoration(
+            color: matteGray, borderRadius: BorderRadius.circular(22)),
+        child: Column(children: [
+          Image.asset('assets/logo_circular.png',
+              width: 260, height: 260, fit: BoxFit.contain),
+          SizedBox(height: 10),
+          Text('Logo sin fondo · sobre inicio',
+              style: TextStyle(color: graphite, fontWeight: FontWeight.w700)),
+        ]),
+      ),
+      card(Row(children: [
+        Image.asset('assets/logo_circular.png',
+            width: 84, height: 84, fit: BoxFit.contain),
+        SizedBox(width: 14),
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+              Text('GASTRO · CHRISTIAN LINARES',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              Text('199 · CREATIVA — logo transparente, se adapta al fondo '
+                  'de cada pantalla.',
+                  style: TextStyle(color: muted, fontSize: 13)),
+            ])),
+      ])),
+      section('Paleta', 'Actual: $paletteName · se guarda en este teléfono'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final p in palettePresets)
+          ChoiceChip(
+            label: Text(p.name),
+            selected: paletteName == p.name,
+            onSelected: (_) => applyPreset(p),
+            selectedColor: accent,
+            backgroundColor: cardC,
+            labelStyle: TextStyle(
+                color: paletteName == p.name ? onAccent : ink),
+            side: BorderSide(color: borderC),
+            checkmarkColor: onAccent,
+          ),
+        ChoiceChip(
+          label: Text('Personalizado'),
+          selected: paletteName == 'Personalizado',
+          onSelected: (_) => setState(() => paletteName = 'Personalizado'),
+          selectedColor: accent,
+          backgroundColor: cardC,
+          labelStyle: TextStyle(
+              color: paletteName == 'Personalizado' ? onAccent : ink),
+          side: BorderSide(color: borderC),
+          checkmarkColor: onAccent,
+        ),
+      ]),
+      SizedBox(height: 14),
+      // Vista previa en vivo
+      card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Vista previa',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        SizedBox(height: 10),
+        Container(
+          padding: EdgeInsets.all(14),
+          decoration: BoxDecoration(
+              color: bg,
+              border: Border.all(color: borderC),
+              borderRadius: BorderRadius.circular(16)),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.restaurant_menu_outlined, color: iconSoft),
+                  SizedBox(width: 8),
+                  Text('Recetas Maestras',
+                      style: TextStyle(
+                          color: ink, fontWeight: FontWeight.w800)),
+                ]),
+                SizedBox(height: 6),
+                Text('Texto secundario de ejemplo',
+                    style: TextStyle(color: muted, fontSize: 13)),
+                SizedBox(height: 12),
+                Row(children: [
+                  badge('Etiqueta'),
+                  SizedBox(width: 8),
+                  badge('Seleccionado', dark: true),
+                ]),
+                SizedBox(height: 12),
+                FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: accent, foregroundColor: onAccent),
+                    onPressed: () {},
+                    child: Text('Botón principal')),
+              ]),
+        ),
+      ])),
+      section('Corregir / modificar colores',
+          'Mueve los sliders o escribe el hex; aplica a toda la app al momento'),
+      for (final f in fields) colorEditor(f[0], f[1]),
+      OutlinedButton.icon(
+        onPressed: () => applyPreset(palettePresets[1]),
+        icon: Icon(Icons.restart_alt_outlined),
+        label: Text('Restablecer paleta claro moderno'),
+      ),
+      SizedBox(height: 8),
+      Text(
+          'La paleta se guarda en este teléfono y se aplica al abrir la app, '
+          'incluido el inicio. Restablecer datos en Configuración no borra la paleta.',
+          style: TextStyle(color: muted, fontSize: 12)),
     ]);
   }
 }

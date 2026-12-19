@@ -367,72 +367,109 @@ class _LoginState extends State<Login> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: matteGray,
-        body: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 480),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                // Logo recortado y transparente, grande sobre el gris mate.
-                Image.asset('assets/logo.png',
-                    width: double.infinity, fit: BoxFit.contain),
-                SizedBox(height: 28),
-                Text('¡Hola, bienvenido de nuevo!',
-                    textAlign: TextAlign.center,
-                    style:
-                        TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                SizedBox(height: 8),
-                Text('Ingresa tu contraseña para continuar.',
-                    style: TextStyle(color: graphite)),
-                SizedBox(height: 22),
-                TextField(
-                  controller: c,
-                  obscureText: true,
-                  keyboardType: TextInputType.number,
-                  onSubmitted: (_) => enter(),
-                  decoration: InputDecoration(
-                      labelText: 'Contraseña',
-                      prefixIcon: Icon(Icons.lock_outline)),
+  Widget build(BuildContext context) {
+    // Login final de Dashboard Preview: gris mate plano, sin blanco,
+    // sin tarjeta, sin borde, sin sombra y sin altura; solo texto.
+    final loginGray = Color(0xFFC4C4C4);
+    final loginInk = Color(0xFF0F0F0F);
+    final loginMuted = Color(0xFF333333);
+    final loginField = Color(0xFFD6D6D6);
+    final loginButtonText = Color(0xFFE8E8E8);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final sealWidth = screenWidth * 0.68 > 220 ? 220.0 : screenWidth * 0.68;
+
+    return Scaffold(
+      backgroundColor: loginGray,
+      body: Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 480),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // Sello circular transparente, grande: 220 px como máximo.
+              Image.asset('assets/logo_circular.png',
+                  width: sealWidth, fit: BoxFit.contain),
+              SizedBox(height: 24),
+              Text('¡Yooo, bienvenido de vuelta!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: loginInk,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800)),
+              SizedBox(height: 8),
+              Text('Ingresa tu contraseña para continuar.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: loginMuted)),
+              SizedBox(height: 22),
+              TextField(
+                controller: c,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                onSubmitted: (_) => enter(),
+                style: TextStyle(color: loginInk),
+                cursorColor: loginInk,
+                decoration: InputDecoration(
+                  labelText: 'Contraseña',
+                  labelStyle: TextStyle(color: loginMuted),
+                  floatingLabelStyle: TextStyle(color: loginInk),
+                  prefixIcon:
+                      Icon(Icons.lock_outline, color: loginMuted),
+                  filled: true,
+                  fillColor: loginField,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none),
                 ),
-                if (err.isNotEmpty)
-                  Padding(
-                      padding: EdgeInsets.only(top: 10),
-                      child: Text(err,
-                          style: TextStyle(color: red, fontSize: 13))),
-                SizedBox(height: 14),
-                SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                        style: FilledButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: onAccent,
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999))),
-                        onPressed: enter,
-                        child: Text('Entrar'))),
-                SizedBox(height: 12),
-                OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                        backgroundColor: cardC,
-                        foregroundColor: ink,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999))),
-                    onPressed: () {
-                      c.text = '1991';
-                      enter();
-                    },
-                    child: Text('1991')),
-                SizedBox(height: 28),
-                Text('gastro · Recipes cuisine book',
-                    style: TextStyle(color: graphite, fontSize: 12)),
-              ]),
-            ),
+              ),
+              if (err.isNotEmpty)
+                Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text(err,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: red, fontSize: 13))),
+              SizedBox(height: 14),
+              SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: loginInk,
+                          foregroundColor: loginButtonText,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999))),
+                      onPressed: enter,
+                      child: Text('Entrar'))),
+              SizedBox(height: 8),
+              TextButton(
+                  style: TextButton.styleFrom(
+                      foregroundColor: loginInk,
+                      backgroundColor: Colors.transparent,
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999))),
+                  onPressed: () {
+                    c.text = '1991';
+                    enter();
+                  },
+                  child: Text('1991')),
+              SizedBox(height: 20),
+              Text('gastro · Recipes cuisine book',
+                  style: TextStyle(color: loginMuted, fontSize: 12)),
+            ]),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 Widget card(Widget child, {EdgeInsets? p}) => Container(

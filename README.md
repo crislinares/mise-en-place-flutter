@@ -2,19 +2,22 @@
 
 App Android en español, rehecha para **paridad con el primer Mise en
 Place Dashboard Copia** de Cristhian en Muse (no la versión reducida de
-7 módulos). Versión **1.6.0+7**, 2026-12-18.
+7 módulos). Versión **1.7.0+8**, 2026-12-18.
 
 ## Entrada
 
-Pantalla “¡Hola, bienvenido de nuevo!”, campo **Contraseña**, botón
-negro **Entrar**, pie “Mise en Place · Culinary ERP”. Solo contraseña,
-sin correo: **1991** (visible y tocable). Logo nuevo **gastro |
-Recipes cuisine book** de Cristhian (`assets/icon.png`, PNG real
-1024×1024 cuadrado) en login, encabezado/menú lateral e icono
-Android vía `flutter_launcher_icons`. Nombre de la app: **gastro**.
-Inicio (splash nativo + pantalla de carga) y login con fondo
-**gris mate `#C4C4C4`** y logo gastro **más grande**
-(`assets/logo.png`, recortado y transparente, casi todo el ancho).
+Login igual al final de **Dashboard Preview**: fondo **gris mate
+`#C4C4C4`** plano, **sin blanco, sin tarjeta/recuadro, sin borde,
+sin sombra y sin altura**; solo texto sobre el gris. Sello circular
+transparente de Cristhian (`assets/logo_circular.png`) grande, a
+**220 px** como máximo (68 % del ancho en pantallas chicas),
+“¡Yooo, bienvenido de vuelta!”, campo **Contraseña** en gris claro
+sin borde, botón negro pill **Entrar** y **1991** visible y tocable
+como texto. Solo contraseña, sin correo, enlace mágico ni SSO.
+Nombre de la app: **gastro**. El inicio (splash nativo + pantalla de
+carga) conserva el logo gastro grande (`assets/logo.png`) sobre el
+gris mate; el icono Android sale de `assets/icon.png` vía
+`flutter_launcher_icons`.
 
 Diseño nativo Android **Material 3**: fondo `#f5f5f2`, tarjetas
 blancas bordes `#e4e4e0`, botones pill, tipografía del sistema,

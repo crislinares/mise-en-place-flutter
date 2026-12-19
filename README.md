@@ -2,7 +2,7 @@
 
 App Android en español, rehecha para **paridad con el primer Mise en
 Place Dashboard Copia** de Cristhian en Muse (no la versión reducida de
-7 módulos). Versión **1.5.0+6**, 2026-12-18.
+7 módulos). Versión **1.6.0+7**, 2026-12-18.
 
 ## Entrada
 
@@ -20,12 +20,12 @@ Diseño nativo Android **Material 3**: fondo `#f5f5f2`, tarjetas
 blancas bordes `#e4e4e0`, botones pill, tipografía del sistema,
 splash gastro (nativo + pantalla de carga), barra inferior nativa
 con Inicio / Recetas / Insumos / Eventos / Más y drawer con las
-13 vistas, selecciones negras con check blanco. Iconos elegantes en tono
+14 vistas (las 13 de paridad + **Diseño**), selecciones con check. Iconos elegantes en tono
 claro moderno (gris suave, círculos claros en el drawer, barra
 inferior con iconos outline claros) y gráficas pro en grises
 (dona y barras) en Dashboard, Nova · Dashboard y Reportes.
 
-## Las 13 vistas
+## Las 14 vistas
 
 1. **Dashboard Ejecutivo** — KPIs editables, gráficas pro (dona de
    insumos por precio, barras de eventos por monto y recetas de mayor
@@ -62,6 +62,16 @@ inferior con iconos outline claros) y gráficas pro en grises
     más caras, matriz P&L.
 13. **Configuración** — sede/chef editables, importaciones, datos
     locales y restablecer originales.
+14. **Diseño** — logo circular de Cristhian sin fondo
+    (`assets/logo_circular.png`, transparente, GASTRO · CHRISTIAN
+    LINARES · 199 · CREATIVA) y módulo para corregir/modificar la
+    paleta de colores de toda la app: presets **Gris mate**,
+    **Claro moderno** y **Oscuro**, y **Personalizado** con sliders
+    RGB + hex por color (fondo, tarjetas, bordes, texto, texto
+    secundario, botones/acento, inicio/login, iconos, rellenos).
+    Vista previa en vivo; la paleta se guarda en el teléfono
+    (`shared_preferences`, clave `gastro_palette_v1`) y se aplica al
+    abrir la app, incluido el inicio. Restablecer datos no la borra.
 
 Las **20 fichas técnicas GO DELI** tienen lista y detalle con
 componentes e ingredientes, costos Light/Balanceado/Alto, galería de

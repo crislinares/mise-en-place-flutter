@@ -1,7 +1,7 @@
 name: mise_en_place
 description: "gastro - Recipes cuisine book"
 publish_to: 'none'
-version: 1.5.0+6
+version: 1.6.0+7
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -25,6 +25,7 @@ flutter:
     - assets/data.json
     - assets/icon.png
     - assets/logo.png
+    - assets/logo_circular.png
 
 flutter_launcher_icons:
   android: true

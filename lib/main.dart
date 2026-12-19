@@ -2214,7 +2214,7 @@ class PlannerView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final planner = M(D['_planner'] ?? {});
-    days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    final days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
     final recipeNames = L('recipes').map((e) => S(M(e)['name'])).toList();
     return page([
       section('Planificador Producción', 'Estaciones KDS, semana y lotes GO DELI'),
